@@ -1,0 +1,110 @@
+import { scenarios } from '../data/mockData'
+import { supabase } from './supabaseClient'
+
+const demoRooms = new Map()
+const makeCode = () => String(Math.floor(1000 + Math.random() * 9000))
+const shuffledCards = () => [...scenarios].sort(() => Math.random() - 0.5).slice(0, 5)
+const normalizeRoom = (row) => ({
+  code: row.code,
+  host_name: row.host_name,
+  guest_name: row.guest_name,
+  hostName: row.host_name,
+  guestName: row.guest_name,
+  players: [
+    { id: 'host', name: row.host_name || 'Oyuncu 1', answers: row.host_answers || [] },
+    ...(row.guest_name ? [{ id: 'guest', name: row.guest_name, answers: row.guest_answers || [] }] : []),
+  ],
+  host_answers: row.host_answers || [],
+  guest_answers: row.guest_answers || [],
+  cards: scenarios.slice(0, 5),
+  current_card: row.current_card ?? 0,
+  status: row.status,
+  demo: false,
+})
+
+export async function createRoom(playerName = 'Oyuncu 1') {
+  let code = makeCode()
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const { data: existing, error: lookupError } = await supabase.from('rooms').select('code').eq('code', code).maybeSingle()
+    if (lookupError) throw lookupError
+    if (!existing) break
+    code = makeCode()
+  }
+  const { data, error } = await supabase.from('rooms').insert({
+    code,
+    host_name: playerName,
+    guest_name: null,
+    current_card: 0,
+    host_answers: [],
+    guest_answers: [],
+    status: 'waiting',
+  }).select('*').single()
+  if (error) throw error
+  return { ...normalizeRoom(data), playerId: 'host' }
+}
+
+export async function joinRoom(code, guestName = 'Oyuncu 2') {
+  const { data, error } = await supabase.from('rooms')
+    .update({ guest_name: guestName || 'Oyuncu 2', status: 'playing' })
+    .eq('code', String(code))
+    .select()
+    .single()
+  if (error) throw error
+  return { ...normalizeRoom(data), playerId: 'guest' }
+}
+
+export function startDemoRoom() {
+  const code = makeCode()
+  const room = {
+    code, host_name: 'Sen', guest_name: 'Arkadaşın', hostName: 'Sen', guestName: 'Arkadaşın',
+    players: [{ id: 'host', name: 'Sen', answers: [] }, { id: 'guest', name: 'Arkadaşın', answers: [] }],
+    host_answers: [], guest_answers: [], cards: shuffledCards(), current_card: 0, status: 'playing', demo: true,
+  }
+  demoRooms.set(code, room)
+  return { ...room, playerId: 'host' }
+}
+
+export async function submitAnswer(code, playerId, answer, step) {
+  const room = await getRoom(code)
+  if (!room) throw new Error('Oda bulunamadı.')
+  const totalCards = room.cards.length
+  const field = playerId === 'host' ? 'host_answers' : 'guest_answers'
+  const opponentField = playerId === 'host' ? 'guest_answers' : 'host_answers'
+  const questionIndex = Math.min(room.host_answers.length, room.guest_answers.length)
+  if (step !== questionIndex) throw new Error('Oda sorusu güncellendi. Güncel soruda tekrar cevap ver.')
+  const answers = [...(room[field] || [])]
+  if (answers.length > questionIndex) return room
+  answers.push(answer)
+  if (room.demo) {
+    const updated = { ...room, [field]: answers, players: room.players.map((player) => player.id === playerId ? { ...player, answers } : player) }
+    if (updated.host_answers.length >= totalCards && updated.guest_answers.length >= totalCards) updated.status = 'finished'
+    demoRooms.set(String(code), updated)
+    return updated
+  }
+  const { data, error } = await supabase.from('rooms').update({ [field]: answers }).eq('code', String(code)).select('*').single()
+  if (error) throw error
+  let updatedRoom = normalizeRoom(data)
+  if (updatedRoom.host_answers.length >= totalCards && updatedRoom.guest_answers.length >= totalCards) {
+    const { data: finishedRoom, error: finishError } = await supabase.from('rooms').update({ status: 'finished' }).eq('code', String(code)).select('*').single()
+    if (finishError) throw finishError
+    updatedRoom = normalizeRoom(finishedRoom)
+  }
+  // The other answer may have arrived while this player's update was in flight.
+  // Refetch so callers immediately see the latest shared progress when possible.
+  if (updatedRoom[opponentField].length !== updatedRoom[field].length) return updatedRoom
+  return (await getRoom(code)) || updatedRoom
+}
+
+export async function getRoom(code) {
+  if (demoRooms.has(String(code))) return demoRooms.get(String(code))
+  const { data, error } = await supabase.from('rooms').select('*').eq('code', String(code)).maybeSingle()
+  if (error) throw error
+  return data ? normalizeRoom(data) : null
+}
+
+export function subscribeToRoom(code, onUpdate) {
+  const channel = supabase.channel(`room:${code}`)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `code=eq.${code}` }, (payload) => onUpdate(normalizeRoom(payload.new)))
+    .subscribe()
+  return () => supabase.removeChannel(channel)
+}
