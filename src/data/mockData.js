@@ -35,7 +35,7 @@ export const questions = {
     q('Ömer Uçar’a hapishanede yeni bir kimlik ve akıl hocalığı veren karakter kimdir?', 'Ramiz Karaeski', ['Kenan Birkan', 'Cengiz Atay', 'Tevfik'], 2),
     q('Kerpeten Ali’nin lakabının sebebi nedir?', 'Kerpetenle diş ve tırnak çekmesi', ['Tamirci olması', 'Kapıları açması', 'Demircilik yapması'], 1),
     q('Ezel’in en büyük aşkı ve ona ihanet eden kadın kimdir?', 'Eyşan', ['Bahar', 'Selma', 'Meliha'], 3),
-    q('Cengiz Atay’ın Eyşan’dan olan oğlunun adı nedir?', 'Can', ['Ömer', 'Tefo', 'Mert'], 0),
+    q('Cengiz Atay’ın Eyşan’dan olan oğlunun adı nedir?', 'Can', ['Ömer', 'Tefo', 'Burak'], 0),
     q('Ramiz Dayı’nın büyük aşkının adı nedir?', 'Selma Hünel', ['Eyşan Tezcan', 'Meliha Uçar', 'Bahar Tezcan'], 2),
     q('“Bazen öyle bir an gelir ki, ...... bile ihanet eder.”', 'Kendi gölgen', ['En yakın dostun', 'Kalbin', 'Şansın'], 1),
     q('Tevfik (Tefo) kimin en sadık adamıdır?', 'Kerpeten Ali', ['Ezel', 'Ramiz Dayı', 'Cengiz'], 3),
@@ -118,7 +118,7 @@ export const scenarios = [
 ]
 
 export const weeklyLeaders = [
-  { name: 'Mert K.', score: 2840, rank: 'BARON' },
-  { name: 'Ece D.', score: 2610, rank: 'KONSEY ÜYESİ' },
-  { name: 'Can A.', score: 2380, rank: 'SAĞ KOL' },
+  { name: 'Oyuncu A', score: 2840, rank: 'BARON' },
+  { name: 'Oyuncu B', score: 2610, rank: 'KONSEY ÜYESİ' },
+  { name: 'Oyuncu C', score: 2380, rank: 'SAĞ KOL' },
 ]

@@ -10,13 +10,14 @@ export async function saveLeaderboardScore({ playerName, category, score, title 
   if (error) throw error
 }
 
-export async function getTopLeaderboardScores(category) {
-  const { data, error } = await supabase
+export async function getTopLeaderboardScores(category = null) {
+  let query = supabase
     .from('leaderboard')
     .select('id, player_name, category, score, title, created_at')
-    .eq('category', category)
     .order('score', { ascending: false })
     .limit(10)
+  if (category) query = query.eq('category', category)
+  const { data, error } = await query
   if (error) throw error
   return data ?? []
 }
