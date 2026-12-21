@@ -4,6 +4,7 @@ import { supabase } from './supabaseClient'
 const demoRooms = new Map()
 const makeCode = () => String(Math.floor(1000 + Math.random() * 9000))
 const shuffledCards = () => [...scenarios].sort(() => Math.random() - 0.5).slice(0, 5)
+const cardIds = (cards) => cards.map((card) => typeof card === 'string' ? card : card.id)
 const normalizeRoom = (row) => ({
   code: row.code,
   host_name: row.host_name,
@@ -16,13 +17,14 @@ const normalizeRoom = (row) => ({
   ],
   host_answers: row.host_answers || [],
   guest_answers: row.guest_answers || [],
-  cards: scenarios.slice(0, 5),
+  cards: (row.question_ids || []).map((id) => scenarios.find((card) => card.id === id)).filter(Boolean),
   current_card: row.current_card ?? 0,
   status: row.status,
   demo: false,
 })
 
 export async function createRoom(playerName = 'Oyuncu 1') {
+  const cards = shuffledCards()
   let code = makeCode()
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const { data: existing, error: lookupError } = await supabase.from('rooms').select('code').eq('code', code).maybeSingle()
@@ -35,6 +37,7 @@ export async function createRoom(playerName = 'Oyuncu 1') {
     host_name: playerName,
     guest_name: null,
     current_card: 0,
+    question_ids: cardIds(cards),
     host_answers: [],
     guest_answers: [],
     status: 'waiting',
@@ -55,10 +58,11 @@ export async function joinRoom(code, guestName = 'Oyuncu 2') {
 
 export function startDemoRoom() {
   const code = makeCode()
+  const cards = shuffledCards()
   const room = {
     code, host_name: 'Sen', guest_name: 'Arkadaşın', hostName: 'Sen', guestName: 'Arkadaşın',
     players: [{ id: 'host', name: 'Sen', answers: [] }, { id: 'guest', name: 'Arkadaşın', answers: [] }],
-    host_answers: [], guest_answers: [], cards: shuffledCards(), current_card: 0, status: 'playing', demo: true,
+    host_answers: [], guest_answers: [], cards, current_card: 0, status: 'playing', demo: true,
   }
   demoRooms.set(code, room)
   return { ...room, playerId: 'host' }

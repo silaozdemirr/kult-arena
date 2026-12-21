@@ -185,12 +185,12 @@ function App() {
   useEffect(() => {
     if (screen !== 'quiz' || answer !== null) return undefined
     if (seconds <= 0) {
-      const timer = window.setTimeout(() => chooseAnswer(-1, true), 0)
-      return () => window.clearTimeout(timer)
+      chooseAnswer(-1, true)
+      return undefined
     }
-    const timer = window.setTimeout(() => setSeconds((value) => value - 1), 1000)
-    return () => window.clearTimeout(timer)
-  }, [screen, seconds, answer, chooseAnswer])
+    const interval = window.setInterval(() => setSeconds((value) => Math.max(0, value - 1)), 1000)
+    return () => window.clearInterval(interval)
+  }, [screen, questionIndex, answer, chooseAnswer])
 
   useEffect(() => {
     if (screen !== 'quiz' || answer === null) return undefined
@@ -304,7 +304,7 @@ function App() {
     </div>}
 
     {screen === 'quiz' && currentQuestion && <div className="page-content quiz-page">
-      <button className="back-link" onClick={() => setScreen('league')}><ArrowLeft size={16} /> LİGLERE DÖN</button><div className="quiz-meta"><span className="eyebrow">{category.name.toUpperCase()}</span><span className="question-count">SORU {questionIndex + 1} <i>/ {String(currentQuestions.length).padStart(2, '0')}</i></span></div>
+      <button className="back-link" onClick={() => setScreen('league')}><ArrowLeft size={16} /> LİGLERE DÖN</button><div className="quiz-meta"><span className="eyebrow">{category.name.toUpperCase()}</span><span className="question-count">SORU {questionIndex + 1} <i>/ {currentQuestions.length}</i></span></div>
       <div className="progress-track"><span style={{ width: `${(questionIndex + 1) / currentQuestions.length * 100}%` }} /></div>
       <div className={`timer-ring ${seconds <= 3 ? 'timer-danger' : ''}`}><Clock3 size={16} /><strong>00:{String(seconds).padStart(2, '0')}</strong></div>
       <div className="question-card"><span className="question-label">BİLGİNİ KONUŞTUR</span><h2>{currentQuestion.q}</h2><span className="question-motif">{category.icon}</span></div>

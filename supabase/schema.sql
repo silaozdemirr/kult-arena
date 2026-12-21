@@ -19,8 +19,11 @@ create table if not exists public.rooms (
   guest_name text,
   host_answers jsonb not null default '[]'::jsonb,
   guest_answers jsonb not null default '[]'::jsonb,
+  question_ids jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now()
 );
+
+alter table public.rooms add column if not exists question_ids jsonb not null default '[]'::jsonb;
 
 alter table public.leaderboard enable row level security;
 alter table public.rooms enable row level security;
