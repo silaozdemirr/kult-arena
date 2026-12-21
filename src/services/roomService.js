@@ -3,9 +3,16 @@ import { supabase } from './supabaseClient'
 
 const demoRooms = new Map()
 const makeCode = () => String(Math.floor(1000 + Math.random() * 9000))
-const shuffledCards = () => [...scenarios].sort(() => Math.random() - 0.5).slice(0, 5)
-const cardIds = (cards) => cards.map((card) => typeof card === 'string' ? card : card.id)
-const normalizeRoom = (row) => ({
+const shuffledCards = () => [...scenarios].sort(() => Math.random() - 0.5).slice(0, 10)
+const cardIds = (cards) => cards.map((card) => String(scenarios.indexOf(card)))
+const normalizeRoom = (row) => {
+  const ids = Array.isArray(row.question_ids) ? row.question_ids : []
+  let cards = ids.map((id) => scenarios[Number(id)]).filter(Boolean)
+  if (cards.length === 0) {
+    console.warn('Oda soru destesi boş veya eşleşmedi; varsayılan OK/NOK destesine dönülüyor.', { code: row.code, question_ids: row.question_ids, matched: cards.length })
+    cards = scenarios.slice(0, 10)
+  }
+  return {
   code: row.code,
   host_name: row.host_name,
   guest_name: row.guest_name,
@@ -17,11 +24,13 @@ const normalizeRoom = (row) => ({
   ],
   host_answers: row.host_answers || [],
   guest_answers: row.guest_answers || [],
-  cards: (row.question_ids || []).map((id) => scenarios.find((card) => card.id === id)).filter(Boolean),
+  question_ids: ids.map(String),
+  cards,
   current_card: row.current_card ?? 0,
   status: row.status,
   demo: false,
-})
+  }
+}
 
 export async function createRoom(playerName = 'Oyuncu 1') {
   const cards = shuffledCards()
@@ -62,7 +71,7 @@ export function startDemoRoom() {
   const room = {
     code, host_name: 'Sen', guest_name: 'Arkadaşın', hostName: 'Sen', guestName: 'Arkadaşın',
     players: [{ id: 'host', name: 'Sen', answers: [] }, { id: 'guest', name: 'Arkadaşın', answers: [] }],
-    host_answers: [], guest_answers: [], cards, current_card: 0, status: 'playing', demo: true,
+    host_answers: [], guest_answers: [], cards, question_ids: cardIds(cards), current_card: 0, status: 'playing', demo: true,
   }
   demoRooms.set(code, room)
   return { ...room, playerId: 'host' }
