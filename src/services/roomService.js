@@ -65,6 +65,16 @@ export async function joinRoom(code, guestName = 'Oyuncu 2') {
   return { ...normalizeRoom(data), playerId: 'guest' }
 }
 
+export async function replayRoom(code) {
+  const cards = shuffledCards()
+  const { data, error } = await supabase.from('rooms').update({
+    question_ids: cardIds(cards), host_answers: [], guest_answers: [], current_card: 0,
+    round: Date.now(), status: 'playing', updated_at: new Date().toISOString(),
+  }).eq('code', String(code)).select('*').single()
+  if (error) throw error
+  return normalizeRoom(data)
+}
+
 export function startDemoRoom() {
   const code = makeCode()
   const cards = shuffledCards()

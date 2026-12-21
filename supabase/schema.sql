@@ -14,16 +14,18 @@ create index if not exists leaderboard_category_score_idx
 create table if not exists public.rooms (
   code text primary key check (code ~ '^[0-9]{4}$'),
   status text not null default 'waiting' check (status in ('waiting', 'playing', 'finished')),
-  current_card integer not null default 0 check (current_card between 0 and 4),
+  current_card integer not null default 0,
   host_name text not null,
   guest_name text,
   host_answers jsonb not null default '[]'::jsonb,
   guest_answers jsonb not null default '[]'::jsonb,
   question_ids jsonb not null default '[]'::jsonb,
+  round bigint not null default 1,
   created_at timestamptz not null default now()
 );
 
 alter table public.rooms add column if not exists question_ids jsonb not null default '[]'::jsonb;
+alter table public.rooms add column if not exists round bigint not null default 1;
 
 alter table public.leaderboard enable row level security;
 alter table public.rooms enable row level security;
