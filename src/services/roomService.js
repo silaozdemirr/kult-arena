@@ -76,14 +76,16 @@ export async function requestRoomRematch(code, playerId) {
   const { data, error } = await supabase.from('rooms').update({ [field]: true }).eq('code', String(code)).select('*').single()
   if (error) throw error
   const updated = normalizeRoom(data)
-  if (updated.p1_rematch && updated.p2_rematch) return replayRoom(code)
+  if (updated.p1_rematch && updated.p2_rematch) return replayRoom(code, updated.round)
   return updated
 }
 
-export async function replayRoom(code) {
+export async function replayRoom(code, expectedRound) {
   const cards = shuffledCards()
   const currentRoom = await getRoom(code)
   if (!currentRoom) throw new Error('Oda bulunamadı.')
+  if (expectedRound !== undefined && currentRoom.round !== expectedRound) return currentRoom
+  if (!currentRoom.demo && (!currentRoom.p1_rematch || !currentRoom.p2_rematch)) return currentRoom
   const round = (currentRoom.round || 1) + 1
   if (currentRoom.demo) {
     const updated = { ...currentRoom, question_ids: cardIds(cards), host_answers: [], guest_answers: [], p1_rematch: false, p2_rematch: false, current_card: 0, cards, round, status: 'playing' }
@@ -93,9 +95,9 @@ export async function replayRoom(code) {
   const { data, error } = await supabase.from('rooms').update({
     question_ids: cardIds(cards), host_answers: [], guest_answers: [], current_card: 0,
     p1_rematch: false, p2_rematch: false, round, status: 'playing', updated_at: new Date().toISOString(),
-  }).eq('code', String(code)).select('*').single()
+  }).eq('code', String(code)).eq('round', currentRoom.round).eq('p1_rematch', true).eq('p2_rematch', true).select('*').maybeSingle()
   if (error) throw error
-  return normalizeRoom(data)
+  return data ? normalizeRoom(data) : (await getRoom(code)) || currentRoom
 }
 
 export function startDemoRoom() {

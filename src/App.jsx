@@ -117,6 +117,7 @@ function App() {
   const [roomNotice, setRoomNotice] = useState('')
   const displayName = profileName.trim() || 'Misafir Oyuncu'
   const roomAdvancing = useRef(false)
+  const roomRound = useRef(null)
   const currentQuestions = category ? questions[category.id] : []
   const currentQuestion = currentQuestions[questionIndex]
   const earnedRank = category
@@ -204,6 +205,13 @@ function App() {
   useEffect(() => {
     if (!['room-play', 'room-result'].includes(screen) || !roomCode || room?.demo) return undefined
     return subscribeToRoom(roomCode, (updated) => {
+      if (updated.round > roomRound.current) {
+        roomRound.current = updated.round
+        roomAdvancing.current = false
+        setRoomResult(null)
+        setRoomNotice('Yeni tur başladı.')
+        setScreen('room-play')
+      }
       setRoom((current) => current ? { ...updated, playerId: current.playerId } : updated)
     })
   }, [screen, roomCode, room?.demo])
@@ -214,7 +222,16 @@ function App() {
     const pollRoom = async () => {
       try {
         const updated = await getRoom(roomCode)
-        if (active && updated) setRoom((current) => current ? { ...updated, playerId: current.playerId } : updated)
+        if (active && updated) {
+          if (updated.round > roomRound.current) {
+            roomRound.current = updated.round
+            roomAdvancing.current = false
+            setRoomResult(null)
+            setRoomNotice('Yeni tur başladı.')
+            setScreen('room-play')
+          }
+          setRoom((current) => current ? { ...updated, playerId: current.playerId } : updated)
+        }
       } catch (error) {
         console.error('Oda durumu yenilenemedi:', error)
       }
@@ -252,7 +269,7 @@ function App() {
   }, [screen, room])
 
   const beginCategory = (item) => { setCategory(item); setQuestionIndex(0); setSeconds(10); setAnswer(null); setLeagueScore(0); setCorrectAnswers(0); setScreen('quiz') }
-  const startRoom = (nextRoom) => { roomAdvancing.current = false; setRoom(nextRoom); setRoomResult(null); setRoomNotice(!nextRoom.guest_name && !nextRoom.guestName && nextRoom.status === 'waiting' ? 'Arkadaşın katılınca oyun başlayacak…' : 'İkinci oyuncu bağlandı. Oyun başladı!'); setScreen('room-play') }
+  const startRoom = (nextRoom) => { roomAdvancing.current = false; roomRound.current = nextRoom.round ?? 1; setRoom(nextRoom); setRoomResult(null); setRoomNotice(!nextRoom.guest_name && !nextRoom.guestName && nextRoom.status === 'waiting' ? 'Arkadaşın katılınca oyun başlayacak…' : 'İkinci oyuncu bağlandı. Oyun başladı!'); setScreen('room-play') }
   const createOnlineRoom = async () => { try { startRoom(await createRoom(displayName)) } catch (error) { window.alert(error.message) } }
   const openRoom = async () => { try { startRoom(await joinRoom(roomInput, displayName)) } catch (error) { window.alert(error.message) } }
   const saveProfile = (event) => {
