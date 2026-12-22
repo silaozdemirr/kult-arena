@@ -4,7 +4,7 @@ const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error('VITE_SUPABASE_URL ve VITE_SUPABASE_ANON_KEY .env dosyasında tanımlanmalıdır.')
+  throw new Error('Oyun şu anda başlatılamıyor. Lütfen daha sonra yeniden dene.')
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)

@@ -28,6 +28,7 @@ const normalizeRoom = (row) => {
   cards,
   current_card: row.current_card ?? 0,
   status: row.status,
+  round: row.round ?? 1,
   demo: false,
   }
 }
@@ -67,9 +68,17 @@ export async function joinRoom(code, guestName = 'Oyuncu 2') {
 
 export async function replayRoom(code) {
   const cards = shuffledCards()
+  const currentRoom = await getRoom(code)
+  if (!currentRoom) throw new Error('Oda bulunamadı.')
+  const round = (currentRoom.round || 1) + 1
+  if (currentRoom.demo) {
+    const updated = { ...currentRoom, question_ids: cardIds(cards), host_answers: [], guest_answers: [], current_card: 0, cards, round, status: 'playing' }
+    demoRooms.set(String(code), updated)
+    return updated
+  }
   const { data, error } = await supabase.from('rooms').update({
     question_ids: cardIds(cards), host_answers: [], guest_answers: [], current_card: 0,
-    round: Date.now(), status: 'playing', updated_at: new Date().toISOString(),
+    round, status: 'playing', updated_at: new Date().toISOString(),
   }).eq('code', String(code)).select('*').single()
   if (error) throw error
   return normalizeRoom(data)
