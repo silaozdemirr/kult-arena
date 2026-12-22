@@ -118,7 +118,7 @@ export async function submitAnswer(code, playerId, answer, step) {
   const totalCards = room.cards.length
   const field = playerId === 'host' ? 'host_answers' : 'guest_answers'
   const opponentField = playerId === 'host' ? 'guest_answers' : 'host_answers'
-  const questionIndex = Math.min(room.host_answers.length, room.guest_answers.length)
+  const questionIndex = room[field].length
   if (step !== questionIndex) throw new Error('Oda sorusu güncellendi. Güncel soruda tekrar cevap ver.')
   const answers = [...(room[field] || [])]
   if (answers.length > questionIndex) return room
