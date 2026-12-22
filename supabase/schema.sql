@@ -21,11 +21,17 @@ create table if not exists public.rooms (
   guest_answers jsonb not null default '[]'::jsonb,
   question_ids jsonb not null default '[]'::jsonb,
   round bigint not null default 1,
+  p1_rematch boolean not null default false,
+  p2_rematch boolean not null default false,
+  updated_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
 
 alter table public.rooms add column if not exists question_ids jsonb not null default '[]'::jsonb;
 alter table public.rooms add column if not exists round bigint not null default 1;
+alter table public.rooms add column if not exists p1_rematch boolean not null default false;
+alter table public.rooms add column if not exists p2_rematch boolean not null default false;
+alter table public.rooms add column if not exists updated_at timestamptz not null default now();
 
 alter table public.leaderboard enable row level security;
 alter table public.rooms enable row level security;

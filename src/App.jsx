@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Copy, Crown, Flame, Gamepad2, Heart, Medal, Music2, Plus, Share2, Shield, Sparkles, Swords, Trophy, Users, Volume2, VolumeX, X, Zap } from 'lucide-react'
 import { categories, questions } from './data/mockData'
-import { createRoom, getRoom, joinRoom, replayRoom, startDemoRoom, submitAnswer, subscribeToRoom } from './services/roomService'
+import { createRoom, getRoom, joinRoom, replayRoom, requestRoomRematch, startDemoRoom, submitAnswer, subscribeToRoom } from './services/roomService'
 import { getTopLeaderboardScores, saveLeaderboardScore } from './services/leaderboardService'
 import { playSoundEffect } from './services/soundService'
 import './App.css'
@@ -57,6 +57,8 @@ function RoomResultPanel({ room, result, totalCards, onReplay, onHome }) {
             : 'Konu biraz karışık…'
   const hostName = room.players?.[0]?.name || 'Oyuncu 1'
   const guestName = room.players?.[1]?.name || 'Oyuncu 2'
+  const ownRematch = room.playerId === 'guest' ? room.p2_rematch : room.p1_rematch
+  const opponentRematch = room.playerId === 'guest' ? room.p1_rematch : room.p2_rematch
 
   return <div className="page-content room-result-page">
     <button className="back-link" onClick={onHome}><ArrowLeft size={16} /> ANA EKRAN</button>
@@ -84,7 +86,8 @@ function RoomResultPanel({ room, result, totalCards, onReplay, onHome }) {
         </article>
       })}
     </section>
-    <button className="primary-button" onClick={onReplay}><Gamepad2 size={17} /> YENİDEN OYNA <ArrowRight size={16} /></button>
+    <p className="vote-note">{ownRematch ? 'Rakibin rövanş onayı bekleniyor...' : opponentRematch ? 'Rakibin rövanş istiyor!' : ''}</p>
+    <button className="primary-button" onClick={onReplay} disabled={ownRematch}><Gamepad2 size={17} /> {ownRematch ? 'ONAYIN BEKLENİYOR' : opponentRematch ? 'RÖVANŞI KABUL ET' : 'YENİDEN OYNA'} <ArrowRight size={16} /></button>
     <button className="secondary-button" onClick={onHome}>ANA EKRANA DÖN</button>
   </div>
 }
@@ -199,14 +202,14 @@ function App() {
   }, [screen, answer, nextQuestion])
 
   useEffect(() => {
-    if (screen !== 'room-play' || !roomCode || room?.demo) return undefined
+    if (!['room-play', 'room-result'].includes(screen) || !roomCode || room?.demo) return undefined
     return subscribeToRoom(roomCode, (updated) => {
       setRoom((current) => current ? { ...updated, playerId: current.playerId } : updated)
     })
   }, [screen, roomCode, room?.demo])
 
   useEffect(() => {
-    if (screen !== 'room-play' || !roomCode || room?.demo) return undefined
+    if (!['room-play', 'room-result'].includes(screen) || !roomCode || room?.demo) return undefined
     let active = true
     const pollRoom = async () => {
       try {
@@ -239,6 +242,14 @@ function App() {
       .finally(() => { if (active) setGlobalLeaderboardLoading(false) })
     return () => { active = false }
   }, [screen])
+
+  useEffect(() => {
+    if (screen === 'room-result' && room?.status === 'playing' && !room.host_answers.length && !room.guest_answers.length) {
+      roomAdvancing.current = false
+      setRoomResult(null)
+      setScreen('room-play')
+    }
+  }, [screen, room])
 
   const beginCategory = (item) => { setCategory(item); setQuestionIndex(0); setSeconds(10); setAnswer(null); setLeagueScore(0); setCorrectAnswers(0); setScreen('quiz') }
   const startRoom = (nextRoom) => { roomAdvancing.current = false; setRoom(nextRoom); setRoomResult(null); setRoomNotice(!nextRoom.guest_name && !nextRoom.guestName && nextRoom.status === 'waiting' ? 'Arkadaşın katılınca oyun başlayacak…' : 'İkinci oyuncu bağlandı. Oyun başladı!'); setScreen('room-play') }
@@ -322,7 +333,7 @@ function App() {
 
     {screen === 'room-play' && room && !roomComplete && <div className="page-content room-game"><button className="back-link" onClick={() => setScreen('room')}><ArrowLeft size={16} /> MASADAN ÇIK</button><div className="room-code-pill"><span className="live-dot" /> ODA KODU <b>{room.code}</b><button onClick={() => navigator.clipboard?.writeText(room.code)} aria-label="Kodu kopyala"><Copy size={14} /></button></div>{roomWaiting ? <div className="waiting-room"><div className="waiting-orbit"><Users size={30} /></div><span className="eyebrow">ODA HAZIR</span><h1>Arkadaşın<br />bekleniyor…</h1><p>Kodu arkadaşıңа gönder. Katıldığı anda oyun iki ekranda da başlayacak.</p><div className="waiting-code">{room.code}</div><span className="waiting-hint"><span className="live-dot" /> {roomNotice}</span></div> : <><div className="room-progress"><span>KART {roomStep + 1} <i>/ {String(totalCards).padStart(2, '0')}</i></span><div className="progress-track"><span style={{ width: `${(roomStep + 1) / totalCards * 100}%` }} /></div><span><Users size={14} /> 2</span></div><div className="scenario-card"><span className="scenario-top"><Heart size={14} /> OK MU, NOK MU? <span>{String(roomStep + 1).padStart(2, '0')}</span></span><div className="scenario-decoration">“</div><h1>{roomCard}</h1><span className="scenario-caption">OK MU, NOK MU?</span></div><div className="voting-row"><button className={`vote-button vote-ok ${ownRoomAnswer === true ? 'selected' : ''}`} onClick={() => answerRoom(true)} disabled={hasAnsweredRoomCard}><span><Check size={28} strokeWidth={3} /></span><strong>OK</strong><small>GEÇER</small></button><button className={`vote-button vote-nok ${ownRoomAnswer === false ? 'selected' : ''}`} onClick={() => answerRoom(false)} disabled={hasAnsweredRoomCard}><span><X size={28} strokeWidth={3} /></span><strong>NOK</strong><small>RED FLAG</small></button></div><p className="vote-note">{hasAnsweredRoomCard && !hasOpponentAnsweredRoomCard ? 'Rakip bekleniyor...' : hasAnsweredRoomCard && hasOpponentAnsweredRoomCard ? 'İkiniz de cevapladınız · Sıradaki karta geçiliyor…' : 'İçinden geldiği gibi cevapla 👀'}</p></>}</div>}
 
-    {(screen === 'room-result' || (screen === 'room-play' && roomComplete)) && activeRoomResult && <RoomResultPanel room={room} result={activeRoomResult} totalCards={totalCards} onReplay={async () => { try { startRoom(room.demo ? startDemoRoom() : { ...await replayRoom(room.code), playerId: room.playerId }) } catch (error) { window.alert(error.message) } }} onHome={() => setScreen('home')} />}
+    {(screen === 'room-result' || (screen === 'room-play' && roomComplete)) && activeRoomResult && <RoomResultPanel room={room} result={activeRoomResult} totalCards={totalCards} onReplay={async () => { try { const updated = room.demo ? await replayRoom(room.code) : await requestRoomRematch(room.code, room.playerId); setRoom((current) => ({ ...updated, playerId: current.playerId })) } catch (error) { window.alert(error.message) } }} onHome={() => setScreen('home')} />}
 
     <nav className="bottom-nav"><button className={['home', 'league', 'quiz', 'league-result'].includes(screen) ? 'nav-active' : ''} onClick={() => setScreen('home')}><Shield size={19} /><span>ARENA</span></button><button className={['room', 'room-play', 'room-result'].includes(screen) ? 'nav-active' : ''} onClick={() => setScreen('room')}><Heart size={19} /><span>MASA</span></button><button className={screen === 'leaderboard' ? 'nav-active' : ''} onClick={openLeaderboard}><Trophy size={19} /><span>SIRALAMA</span></button><button className={screen === 'profile' ? 'nav-active' : ''} onClick={() => { setProfileDraft(profileName); setScreen('profile') }}><Music2 size={19} /><span>PROFİL</span></button></nav>
     <div className="safe-space" />

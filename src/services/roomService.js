@@ -29,6 +29,8 @@ const normalizeRoom = (row) => {
   current_card: row.current_card ?? 0,
   status: row.status,
   round: row.round ?? 1,
+  p1_rematch: row.p1_rematch === true,
+  p2_rematch: row.p2_rematch === true,
   demo: false,
   }
 }
@@ -66,19 +68,31 @@ export async function joinRoom(code, guestName = 'Oyuncu 2') {
   return { ...normalizeRoom(data), playerId: 'guest' }
 }
 
+export async function requestRoomRematch(code, playerId) {
+  const field = playerId === 'guest' ? 'p2_rematch' : 'p1_rematch'
+  const room = await getRoom(code)
+  if (!room) throw new Error('Oda bulunamadı.')
+  if (room.demo) return { ...room, [field]: true }
+  const { data, error } = await supabase.from('rooms').update({ [field]: true }).eq('code', String(code)).select('*').single()
+  if (error) throw error
+  const updated = normalizeRoom(data)
+  if (updated.p1_rematch && updated.p2_rematch) return replayRoom(code)
+  return updated
+}
+
 export async function replayRoom(code) {
   const cards = shuffledCards()
   const currentRoom = await getRoom(code)
   if (!currentRoom) throw new Error('Oda bulunamadı.')
   const round = (currentRoom.round || 1) + 1
   if (currentRoom.demo) {
-    const updated = { ...currentRoom, question_ids: cardIds(cards), host_answers: [], guest_answers: [], current_card: 0, cards, round, status: 'playing' }
+    const updated = { ...currentRoom, question_ids: cardIds(cards), host_answers: [], guest_answers: [], p1_rematch: false, p2_rematch: false, current_card: 0, cards, round, status: 'playing' }
     demoRooms.set(String(code), updated)
     return updated
   }
   const { data, error } = await supabase.from('rooms').update({
     question_ids: cardIds(cards), host_answers: [], guest_answers: [], current_card: 0,
-    round, status: 'playing', updated_at: new Date().toISOString(),
+    p1_rematch: false, p2_rematch: false, round, status: 'playing', updated_at: new Date().toISOString(),
   }).eq('code', String(code)).select('*').single()
   if (error) throw error
   return normalizeRoom(data)
