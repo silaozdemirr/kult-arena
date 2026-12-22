@@ -1,13 +1,20 @@
-import { scenarios } from '../data/mockData'
+import { scenarios, kirmiziCizgiCards, kimDahaCokCards } from '../data/mockData'
 import { supabase } from './supabaseClient'
 
 const demoRooms = new Map()
 const makeCode = () => String(Math.floor(1000 + Math.random() * 9000))
-const shuffledCards = () => [...scenarios].sort(() => Math.random() - 0.5).slice(0, 10)
-const cardIds = (cards) => cards.map((card) => String(scenarios.indexOf(card)))
+const cardPools = { ok: scenarios, kirmizi: kirmiziCizgiCards, kim: kimDahaCokCards }
+const cardIds = (cards, mode = 'ok') => cards.map((card) => `${mode}:${cardPools[mode].indexOf(card)}`)
+const cardsFromIds = (ids) => {
+  const mode = String(ids[0] ?? 'ok:0').includes(':') ? String(ids[0]).split(':')[0] : 'ok'
+  const pool = cardPools[mode] || scenarios
+  return { mode, cards: ids.map((id) => pool[Number(String(id).split(':').at(-1))]).filter((card) => card !== undefined) }
+}
+const shuffledModeCards = (mode = 'ok') => [...(cardPools[mode] || scenarios)].sort(() => Math.random() - 0.5).slice(0, 10)
 const normalizeRoom = (row) => {
   const ids = Array.isArray(row.question_ids) ? row.question_ids : []
-  let cards = ids.map((id) => scenarios[Number(id)]).filter(Boolean)
+  const decoded = cardsFromIds(ids)
+  let cards = decoded.cards
   if (cards.length === 0) {
     console.warn('Oda soru destesi boş veya eşleşmedi; varsayılan OK/NOK destesine dönülüyor.', { code: row.code, question_ids: row.question_ids, matched: cards.length })
     cards = scenarios.slice(0, 10)
@@ -25,6 +32,7 @@ const normalizeRoom = (row) => {
   host_answers: row.host_answers || [],
   guest_answers: row.guest_answers || [],
   question_ids: ids.map(String),
+  mode: decoded.mode,
   cards,
   current_card: row.current_card ?? 0,
   status: row.status,
@@ -35,8 +43,8 @@ const normalizeRoom = (row) => {
   }
 }
 
-export async function createRoom(playerName = 'Oyuncu 1') {
-  const cards = shuffledCards()
+export async function createRoom(playerName = 'Oyuncu 1', mode = 'ok') {
+  const cards = shuffledModeCards(mode)
   let code = makeCode()
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const { data: existing, error: lookupError } = await supabase.from('rooms').select('code').eq('code', code).maybeSingle()
@@ -49,7 +57,7 @@ export async function createRoom(playerName = 'Oyuncu 1') {
     host_name: playerName,
     guest_name: null,
     current_card: 0,
-    question_ids: cardIds(cards),
+    question_ids: cardIds(cards, mode),
     host_answers: [],
     guest_answers: [],
     status: 'waiting',
@@ -81,32 +89,32 @@ export async function requestRoomRematch(code, playerId) {
 }
 
 export async function replayRoom(code, expectedRound) {
-  const cards = shuffledCards()
   const currentRoom = await getRoom(code)
+  const cards = shuffledModeCards(currentRoom?.mode || 'ok')
   if (!currentRoom) throw new Error('Oda bulunamadı.')
   if (expectedRound !== undefined && currentRoom.round !== expectedRound) return currentRoom
   if (!currentRoom.demo && (!currentRoom.p1_rematch || !currentRoom.p2_rematch)) return currentRoom
   const round = (currentRoom.round || 1) + 1
   if (currentRoom.demo) {
-    const updated = { ...currentRoom, question_ids: cardIds(cards), host_answers: [], guest_answers: [], p1_rematch: false, p2_rematch: false, current_card: 0, cards, round, status: 'playing' }
+    const updated = { ...currentRoom, question_ids: cardIds(cards, currentRoom.mode || 'ok'), host_answers: [], guest_answers: [], p1_rematch: false, p2_rematch: false, current_card: 0, cards, round, status: 'playing' }
     demoRooms.set(String(code), updated)
     return updated
   }
   const { data, error } = await supabase.from('rooms').update({
-    question_ids: cardIds(cards), host_answers: [], guest_answers: [], current_card: 0,
+    question_ids: cardIds(cards, currentRoom.mode || 'ok'), host_answers: [], guest_answers: [], current_card: 0,
     p1_rematch: false, p2_rematch: false, round, status: 'playing', updated_at: new Date().toISOString(),
   }).eq('code', String(code)).eq('round', currentRoom.round).eq('p1_rematch', true).eq('p2_rematch', true).select('*').maybeSingle()
   if (error) throw error
   return data ? normalizeRoom(data) : (await getRoom(code)) || currentRoom
 }
 
-export function startDemoRoom() {
+export function startDemoRoom(mode = 'ok') {
   const code = makeCode()
-  const cards = shuffledCards()
+  const cards = shuffledModeCards(mode)
   const room = {
     code, host_name: 'Sen', guest_name: 'Arkadaşın', hostName: 'Sen', guestName: 'Arkadaşın',
     players: [{ id: 'host', name: 'Sen', answers: [] }, { id: 'guest', name: 'Arkadaşın', answers: [] }],
-    host_answers: [], guest_answers: [], cards, question_ids: cardIds(cards), current_card: 0, status: 'playing', demo: true,
+    host_answers: [], guest_answers: [], cards, question_ids: cardIds(cards, mode), mode, current_card: 0, status: 'playing', demo: true,
   }
   demoRooms.set(code, room)
   return { ...room, playerId: 'host' }

@@ -14,6 +14,9 @@ const rankTiers = {
   football: ['TRİBÜN KRALI', 'KAPTAN', 'İLK 11', 'YEDEK KULÜBESİ'],
   history: ['SULTAN', 'SANCAK BEYİ', 'SERDAR', 'ACEMİ OCAĞI'],
   music: ['SAHNE YILDIZI', 'HEADLINER', 'YÜKSELEN SES', 'BACKSTAGE'],
+  yeni_diziler: ['Dizi Profesörü', 'Prime Time Kralı', 'Binge Watcher', 'Fragman İzleyicisi'],
+  muzik_guncel: ['Prodüktör', 'Playlist Kurdu', 'Kulaklık Bağımlısı', 'Radyo Dinleyicisi'],
+  guncel_viral: ['Gündem Belirleyici', 'Trend Avcısı', 'Keşfet Gezgini', 'İnterneti Yeni Açtı'],
 }
 
 const getRankForAccuracy = (categoryId, accuracy) => {
@@ -34,6 +37,8 @@ const readProfileName = () => {
 }
 
 function RoomResultPanel({ room, result, totalCards, onReplay, onHome }) {
+  const mode = room.mode || 'ok'
+  const answerLabel = (value) => mode === 'kim' ? (value ? 'BEN' : 'SEN') : mode === 'kirmizi' ? (value ? 'KIRMIZI ÇİZGİ' : 'OLABİLİR') : (value ? 'OK' : 'NOK')
   const hostAnswers = room.host_answers || []
   const guestAnswers = room.guest_answers || []
   const hostOk = hostAnswers.filter((value) => value === true).length
@@ -55,6 +60,11 @@ function RoomResultPanel({ room, result, totalCards, onReplay, onHome }) {
           : result.percent >= 50
             ? 'Orta yolu bulursunuz.'
             : 'Konu biraz karışık…'
+  const modeTitle = mode === 'kim'
+    ? (bothSame ? 'Tam isabet! Aynı kişiyi seçtiniz.' : 'Anlaşamadınız! Bakalım kim haklı?')
+    : mode === 'kirmizi'
+      ? (bothSame ? 'Kırmızı çizgileriniz örtüşüyor.' : 'Bazı sınırlarınız farklı yerde.')
+      : title
   const hostName = room.players?.[0]?.name || 'Oyuncu 1'
   const guestName = room.players?.[1]?.name || 'Oyuncu 2'
   const ownRematch = room.playerId === 'guest' ? room.p2_rematch : room.p1_rematch
@@ -64,14 +74,14 @@ function RoomResultPanel({ room, result, totalCards, onReplay, onHome }) {
     <button className="back-link" onClick={onHome}><ArrowLeft size={16} /> ANA EKRAN</button>
     <div className="compatibility">
       <span className="compat-ring"><Heart size={28} fill="currentColor" /><b>{result.percent}<small>%</small></b></span>
-      <span className="eyebrow pink-eyebrow">MASA SONUCU</span>
-      <h1>{title}</h1>
+      <span className="eyebrow pink-eyebrow">{mode === 'kim' ? 'KİM DAHA ÇOK?' : mode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'OK MU, NOK MU?'} · MASA SONUCU</span>
+      <h1>{modeTitle}</h1>
       <p>{hostName} &amp; {guestName} arasında <b>%{result.percent} uyum</b> çıktı.</p>
     </div>
     <div className="match-summary">
-      <div><span className="summary-badge badge-ok"><Check size={17} /></span><b>{totalOk}</b><small>OK CEVABI</small><small className="player-counts">{hostName}: {hostOk} · {guestName}: {guestOk}</small></div>
+      <div><span className="summary-badge badge-ok"><Check size={17} /></span><b>{totalOk}</b><small>{mode === 'kim' ? 'BEN OYU' : mode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'OK CEVABI'}</small><small className="player-counts">{hostName}: {hostOk} · {guestName}: {guestOk}</small></div>
       <span className="summary-divider" />
-      <div><span className="summary-badge badge-nok"><X size={17} /></span><b>{totalNok}</b><small>NOK CEVABI</small><small className="player-counts">{hostName}: {hostNok} · {guestName}: {guestNok}</small></div>
+      <div><span className="summary-badge badge-nok"><X size={17} /></span><b>{totalNok}</b><small>{mode === 'kim' ? 'SEN OYU' : mode === 'kirmizi' ? 'OLABİLİR' : 'NOK CEVABI'}</small><small className="player-counts">{hostName}: {hostNok} · {guestName}: {guestNok}</small></div>
     </div>
     <section className="answer-comparison">
       <div className="comparison-heading"><span className="eyebrow">KİM NE DEDİ?</span><h2>Soru Bazlı Karşılaştırma</h2></div>
@@ -80,8 +90,8 @@ function RoomResultPanel({ room, result, totalCards, onReplay, onHome }) {
         return <article className={`comparison-row ${matched ? 'comparison-match' : 'comparison-different'}`} key={`${scenario}-${index}`}>
           <div className="comparison-question"><span>{String(index + 1).padStart(2, '0')}</span><p>{scenario}</p><span className="comparison-status" aria-label={matched ? 'Cevaplar eşleşti' : 'Cevaplar farklı'}>{matched ? <Check size={14} /> : <X size={14} />}</span></div>
           <div className="comparison-answers">
-            <span className="comparison-player"><small>{hostName}</small><b className={`answer-badge ${hostAnswers[index] ? 'answer-ok' : 'answer-nok'}`}>{hostAnswers[index] ? 'OK' : 'NOK'}</b></span>
-            <span className="comparison-player"><small>{guestName}</small><b className={`answer-badge ${guestAnswers[index] ? 'answer-ok' : 'answer-nok'}`}>{guestAnswers[index] ? 'OK' : 'NOK'}</b></span>
+            <span className="comparison-player"><small>{hostName}</small><b className={`answer-badge ${hostAnswers[index] ? 'answer-ok' : 'answer-nok'}`}>{answerLabel(hostAnswers[index])}</b></span>
+            <span className="comparison-player"><small>{guestName}</small><b className={`answer-badge ${guestAnswers[index] ? 'answer-ok' : 'answer-nok'}`}>{answerLabel(guestAnswers[index])}</b></span>
           </div>
         </article>
       })}
@@ -105,6 +115,8 @@ function App() {
   const [roomResult, setRoomResult] = useState(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [myAnswers, setMyAnswers] = useState([])
+  const [isRevealing, setIsRevealing] = useState(false)
+  const [selectedRoomMode, setSelectedRoomMode] = useState(null)
   const [totalScore, setTotalScore] = useState(() => Number(localStorage.getItem('kult-score') || 12840))
   const [copied, setCopied] = useState(false)
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('kult-sound-enabled') !== 'false')
@@ -131,14 +143,14 @@ function App() {
   const roomStep = currentIndex
   const roomCard = room?.cards[roomStep]
   const totalCards = room?.cards.length ?? 0
-  const roomComplete = totalCards > 0 && hostAnswers.length >= totalCards && guestAnswers.length >= totalCards
+  const roomComplete = totalCards > 0 && currentIndex >= totalCards && hostAnswers.length >= totalCards && guestAnswers.length >= totalCards
   const roomGuestName = room?.guest_name ?? room?.guestName
   const roomWaiting = !roomGuestName && room?.status === 'waiting'
   const calculatedRoomResult = useMemo(() => {
-    if (!roomComplete) return null
+    if (hostAnswers.length < totalCards || guestAnswers.length < totalCards) return null
     const matches = hostAnswers.slice(0, totalCards).map((item, index) => item === guestAnswers[index])
     return { percent: Math.round(matches.filter(Boolean).length / totalCards * 100), diverged: matches.findIndex((match) => !match) }
-  }, [roomComplete, hostAnswers, guestAnswers, totalCards])
+  }, [hostAnswers, guestAnswers, totalCards])
   const activeRoomResult = roomResult ?? calculatedRoomResult
   const ownAnswers = room?.playerId === 'guest' ? guestAnswers : hostAnswers
   const opponentAnswers = room?.playerId === 'guest' ? hostAnswers : guestAnswers
@@ -212,11 +224,21 @@ function App() {
         roomAdvancing.current = false
         setCurrentIndex(0)
         setMyAnswers([])
+        setIsRevealing(false)
         setRoomResult(null)
         setRoomNotice('Yeni tur başladı.')
         setScreen('room-play')
       }
-      setRoom((current) => current ? { ...updated, playerId: current.playerId } : updated)
+      setRoom((current) => {
+        if (!current) return updated
+        if (updated.round < current.round) return current
+        return {
+          ...updated,
+          playerId: current.playerId,
+          host_answers: updated.host_answers.length >= current.host_answers.length ? updated.host_answers : current.host_answers,
+          guest_answers: updated.guest_answers.length >= current.guest_answers.length ? updated.guest_answers : current.guest_answers,
+        }
+      })
     })
   }, [screen, roomCode, room?.demo])
 
@@ -232,11 +254,21 @@ function App() {
             roomAdvancing.current = false
             setCurrentIndex(0)
             setMyAnswers([])
+            setIsRevealing(false)
             setRoomResult(null)
             setRoomNotice('Yeni tur başladı.')
             setScreen('room-play')
           }
-          setRoom((current) => current ? { ...updated, playerId: current.playerId } : updated)
+          setRoom((current) => {
+            if (!current) return updated
+            if (updated.round < current.round) return current
+            return {
+              ...updated,
+              playerId: current.playerId,
+              host_answers: updated.host_answers.length >= current.host_answers.length ? updated.host_answers : current.host_answers,
+              guest_answers: updated.guest_answers.length >= current.guest_answers.length ? updated.guest_answers : current.guest_answers,
+            }
+          })
         }
       } catch (error) {
         console.error('Oda durumu yenilenemedi:', error)
@@ -247,11 +279,26 @@ function App() {
   }, [screen, roomCode, room?.demo])
 
   useEffect(() => {
-    if (screen !== 'room-play' || !roomCode || !roomComplete || roomAdvancing.current) return
-    roomAdvancing.current = true
-    setRoomResult(calculatedRoomResult)
-    setScreen('room-result')
-  }, [screen, roomCode, roomComplete, calculatedRoomResult])
+    if (screen !== 'room-play' || !roomCode || !totalCards || isRevealing) return undefined
+    if (hostAnswers.length <= currentIndex || guestAnswers.length <= currentIndex) return undefined
+    setIsRevealing(true)
+    return undefined
+  }, [screen, roomCode, totalCards, currentIndex, hostAnswers.length, guestAnswers.length, isRevealing])
+
+  useEffect(() => {
+    if (screen !== 'room-play' || !roomCode || !isRevealing) return undefined
+    const timer = window.setTimeout(() => {
+      setIsRevealing(false)
+      if (currentIndex + 1 >= totalCards) {
+        roomAdvancing.current = true
+        setRoomResult(calculatedRoomResult)
+        setScreen('room-result')
+        return
+      }
+      setCurrentIndex((previous) => previous + 1)
+    }, 1200)
+    return () => window.clearTimeout(timer)
+  }, [screen, roomCode, totalCards, currentIndex, isRevealing, calculatedRoomResult])
 
   useEffect(() => {
     if (screen !== 'leaderboard') return undefined
@@ -275,8 +322,8 @@ function App() {
   }, [screen, room])
 
   const beginCategory = (item) => { setCategory(item); setQuestionIndex(0); setSeconds(10); setAnswer(null); setLeagueScore(0); setCorrectAnswers(0); setScreen('quiz') }
-  const startRoom = (nextRoom) => { roomAdvancing.current = false; roomRound.current = nextRoom.round ?? 1; setCurrentIndex(0); setMyAnswers([]); setRoom(nextRoom); setRoomResult(null); setRoomNotice(!nextRoom.guest_name && !nextRoom.guestName && nextRoom.status === 'waiting' ? 'Arkadaşın katılınca oyun başlayacak…' : 'İkinci oyuncu bağlandı. Oyun başladı!'); setScreen('room-play') }
-  const createOnlineRoom = async () => { try { startRoom(await createRoom(displayName)) } catch (error) { window.alert(error.message) } }
+  const startRoom = (nextRoom) => { roomAdvancing.current = false; roomRound.current = nextRoom.round ?? 1; setCurrentIndex(0); setMyAnswers([]); setIsRevealing(false); setRoom(nextRoom); setRoomResult(null); setRoomNotice(!nextRoom.guest_name && !nextRoom.guestName && nextRoom.status === 'waiting' ? 'Arkadaşın katılınca oyun başlayacak…' : 'İkinci oyuncu bağlandı. Oyun başladı!'); setScreen('room-play') }
+  const createOnlineRoom = async () => { try { startRoom(await createRoom(displayName, selectedRoomMode || 'ok')) } catch (error) { window.alert(error.message) } }
   const openRoom = async () => { try { startRoom(await joinRoom(roomInput, displayName)) } catch (error) { window.alert(error.message) } }
   const saveProfile = (event) => {
     event.preventDefault()
@@ -295,7 +342,6 @@ function App() {
     const activePlayer = room.playerId || 'host'
     const answerIndex = currentIndex
     setMyAnswers((answers) => [...answers, value])
-    setCurrentIndex((previous) => previous + 1)
     try {
       const updated = await submitAnswer(room.code, activePlayer, value, answerIndex)
       setRoom((current) => ({ ...updated, playerId: current.playerId }))
@@ -304,6 +350,24 @@ function App() {
         const simulated = await submitAnswer(room.code, 'guest', guestAnswer, answerIndex)
         setRoom((current) => ({ ...simulated, playerId: current.playerId }))
       }
+    } catch (error) {
+      setMyAnswers((answers) => answers.slice(0, answerIndex))
+      window.alert(error.message)
+    }
+  }
+  const replayRoomNow = async () => {
+    try {
+      const updated = room.demo ? await replayRoom(room.code) : await requestRoomRematch(room.code, room.playerId)
+      if (updated.round > roomRound.current) {
+        roomRound.current = updated.round
+        roomAdvancing.current = false
+        setCurrentIndex(0)
+        setMyAnswers([])
+        setIsRevealing(false)
+        setRoomResult(null)
+        setScreen('room-play')
+      }
+      setRoom((current) => ({ ...updated, playerId: current.playerId }))
     } catch (error) {
       window.alert(error.message)
     }
@@ -323,7 +387,7 @@ function App() {
         <div className="card-glow" /><div className="feature-top"><span className="feature-kicker"><Shield size={14} /> TEK KİŞİLİK MOD</span><span className="round-icon"><ArrowRight size={17} /></span></div>
         <div className="feature-illustration"><div className="crest crest-back"><Crown /></div><div className="crest crest-front"><Trophy /></div><Sparkles className="spark spark-one" size={17} /><Sparkles className="spark spark-two" size={12} /></div>
         <div className="feature-copy"><h2>Konsey &amp;<br />Fandom Ligleri</h2><p>Diziler, futbol, tarih ve müzik<br />bilginle zirveye çık.</p><span className="feature-action">KATEGORİLERİ KEŞFET <ChevronRight size={14} /></span></div>
-        <div className="feature-foot"><span><Users size={14} /> 5 LİG</span><span><Clock3 size={14} /> 10 SN / SORU</span><span><Trophy size={14} /> HAFTALIK SIRALAMA</span></div>
+        <div className="feature-foot"><span><Users size={14} /> 8 LİG</span><span><Clock3 size={14} /> 10 SN / SORU</span><span><Trophy size={14} /> HAFTALIK SIRALAMA</span></div>
       </section>
       <section className="featured-card room-feature" onClick={() => setScreen('room')} role="button" tabIndex={0}>
         <div className="room-decor decor-one">OK</div><div className="room-decor decor-two">NOK</div>
@@ -355,11 +419,16 @@ function App() {
 
     {screen === 'leaderboard' && <div className="page-content global-leaderboard"><button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ANA EKRAN</button><div className="section-heading"><span className="eyebrow">KONSEY SIRALAMASI</span><h1>Arena’nın<br />en iyileri.</h1><p>Haftanın en yüksek skorları.</p></div><section className="leaderboard"><div className="leader-heading"><div><span className="eyebrow">TÜM KATEGORİLER</span><h2>İlk 10 Oyuncu</h2></div><Trophy size={18} className="global-trophy" /></div>{globalLeaderboardLoading ? <p className="leader-message">Skorlar yükleniyor…</p> : globalLeaderboardError ? <p className="leader-message leader-error">{globalLeaderboardError}</p> : globalLeaders.length ? globalLeaders.map((leader, index) => <div className="leader-row global-leader-row" key={leader.id}><span className={`leader-place place-${index + 1}`}>{index === 0 ? <Crown size={15} /> : String(index + 1).padStart(2, '0')}</span><span className="leader-name"><b>{leader.player_name}</b><small>{leader.category.toUpperCase()} · {leader.title}</small></span><strong>{money(leader.score)} <small>PUAN</small></strong></div>) : <p className="leader-message">Henüz kaydedilmiş skor yok.</p>}</section></div>}
 
-    {screen === 'room' && <div className="page-content room-setup"><button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ANA EKRAN</button><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> OK MU, NOK MU?</span><h1>Masaya kimleri<br />çağırıyoruz?</h1><p>Bir oda kur veya arkadaşının kodunu gir.</p></div><div className="room-profile-note">Oyuncu adı: <strong>{displayName}</strong> <button onClick={() => setScreen('profile')}>Düzenle</button></div><button className="create-room-card" onClick={createOnlineRoom}><span className="setup-icon"><Plus size={22} /></span><span><strong>Oda Kur</strong><small>4 haneli kod oluştur, arkadaşını davet et</small></span><ChevronRight size={18} /></button><div className="join-label"><span /> YA DA KODUN VARSA <span /></div><div className="join-row"><input value={roomInput} onChange={(event) => setRoomInput(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="0000" aria-label="4 haneli oda kodu" /><button onClick={openRoom} disabled={roomInput.length !== 4}>KATIL <ArrowRight size={15} /></button></div><button className="demo-button" onClick={() => startRoom(startDemoRoom())}><Sparkles size={16} /> DEMO MODU <span>İkinci oyuncuyu simüle et</span><ChevronRight size={16} /></button><div className="room-how"><span>01 <small>MASANI KUR</small></span><span className="how-line" /><span>02 <small>5 KART OYNA</small></span><span className="how-line" /><span>03 <small>UYUMUNU GÖR</small></span></div></div>}
+    {screen === 'room' && <div className="page-content room-setup">
+      <button className="back-link" onClick={() => selectedRoomMode ? setSelectedRoomMode(null) : setScreen('home')}><ArrowLeft size={16} /> {selectedRoomMode ? 'MODLARA DÖN' : 'ANA EKRAN'}</button>
+      {!selectedRoomMode ? <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> İKİ KİŞİLİK MASA</span><h1>Hangi masaya<br />oturuyoruz?</h1><p>Bir mod seç, arkadaşını aynı odaya çağır.</p></div><div className="room-mode-grid">
+        {[['ok', 'OK mu, NOK mu?', 'Gündelik durumlara ortak karar verin'], ['kirmizi', 'Kırmızı Çizgi', 'İlişkide sınırlar nerede başlıyor?'], ['kim', 'Kim Daha Çok?', 'Birbirinizi ne kadar iyi tanıyorsunuz?']].map(([mode, title, description]) => <button key={mode} className="room-mode-card" onClick={() => setSelectedRoomMode(mode)}><span className="setup-icon"><Heart size={20} /></span><strong>{title}</strong><small>{description}</small><ChevronRight size={17} /></button>)}
+      </div></> : <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> {selectedRoomMode === 'ok' ? 'OK MU, NOK MU?' : selectedRoomMode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'KİM DAHA ÇOK?'}</span><h1>Masaya kimleri<br />çağırıyoruz?</h1><p>Bir oda kur veya arkadaşının kodunu gir.</p></div><div className="room-profile-note">Oyuncu adı: <strong>{displayName}</strong> <button onClick={() => setScreen('profile')}>Düzenle</button></div><button className="create-room-card" onClick={createOnlineRoom}><span className="setup-icon"><Plus size={22} /></span><span><strong>Oda Kur</strong><small>4 haneli kod oluştur, arkadaşını davet et</small></span><ChevronRight size={18} /></button><div className="join-label"><span /> YA DA KODUN VARSA <span /></div><div className="join-row"><input value={roomInput} onChange={(event) => setRoomInput(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="0000" aria-label="4 haneli oda kodu" /><button onClick={openRoom} disabled={roomInput.length !== 4}>KATIL <ArrowRight size={15} /></button></div><button className="demo-button" onClick={() => startRoom(startDemoRoom(selectedRoomMode))}><Sparkles size={16} /> DEMO MODU <span>İkinci oyuncuyu simüle et</span><ChevronRight size={16} /></button><div className="room-how"><span>01 <small>MASANI KUR</small></span><span className="how-line" /><span>02 <small>10 KART OYNA</small></span><span className="how-line" /><span>03 <small>SONUCU GÖR</small></span></div></>}
+    </div>}
 
-    {screen === 'room-play' && room && !roomComplete && <div className="page-content room-game"><button className="back-link" onClick={() => setScreen('room')}><ArrowLeft size={16} /> MASADAN ÇIK</button><div className="room-code-pill"><span className="live-dot" /> ODA KODU <b>{room.code}</b><button onClick={() => navigator.clipboard?.writeText(room.code)} aria-label="Kodu kopyala"><Copy size={14} /></button></div>{roomWaiting ? <div className="waiting-room"><div className="waiting-orbit"><Users size={30} /></div><span className="eyebrow">ODA HAZIR</span><h1>Arkadaşın<br />bekleniyor…</h1><p>Kodu arkadaşıңа gönder. Katıldığı anda oyun iki ekranda da başlayacak.</p><div className="waiting-code">{room.code}</div><span className="waiting-hint"><span className="live-dot" /> {roomNotice}</span></div> : <><div className="room-progress"><span>KART {Math.min(currentIndex + 1, totalCards)} <i>/ {String(totalCards).padStart(2, '0')}</i></span><div className="progress-track"><span style={{ width: `${Math.min(currentIndex + 1, totalCards) / totalCards * 100}%` }} /></div><span><Users size={14} /> 2</span></div><div className="scenario-card"><span className="scenario-top"><Heart size={14} /> OK MU, NOK MU? <span>{String(Math.min(currentIndex + 1, totalCards)).padStart(2, '0')}</span></span><div className="scenario-decoration">“</div><h1>{roomCard}</h1><span className="scenario-caption">OK MU, NOK MU?</span></div><div className="voting-row"><button className={`vote-button vote-ok ${ownRoomAnswer === true ? 'selected' : ''}`} onClick={() => answerRoom(true)} disabled={hasAnsweredRoomCard || currentIndex >= totalCards}><span><Check size={28} strokeWidth={3} /></span><strong>OK</strong><small>GEÇER</small></button><button className={`vote-button vote-nok ${ownRoomAnswer === false ? 'selected' : ''}`} onClick={() => answerRoom(false)} disabled={hasAnsweredRoomCard || currentIndex >= totalCards}><span><X size={28} strokeWidth={3} /></span><strong>NOK</strong><small>RED FLAG</small></button></div><p className="vote-note">{currentIndex >= totalCards ? 'Tüm cevapların gönderildi · Rakip bekleniyor...' : hasOpponentAnsweredRoomCard ? 'İçinden geldiği gibi cevapla 👀' : 'İçinden geldiği gibi cevapla 👀'}</p></>}</div>}
+    {screen === 'room-play' && room && !roomComplete && <div className="page-content room-game"><button className="back-link" onClick={() => setScreen('room')}><ArrowLeft size={16} /> MASADAN ÇIK</button><div className="room-code-pill"><span className="live-dot" /> ODA KODU <b>{room.code}</b><button onClick={() => navigator.clipboard?.writeText(room.code)} aria-label="Kodu kopyala"><Copy size={14} /></button></div>{roomWaiting ? <div className="waiting-room"><div className="waiting-orbit"><Users size={30} /></div><span className="eyebrow">ODA HAZIR</span><h1>Arkadaşın<br />bekleniyor…</h1><p>Kodu arkadaşıңа gönder. Katıldığı anda oyun iki ekranda da başlayacak.</p><div className="waiting-code">{room.code}</div><span className="waiting-hint"><span className="live-dot" /> {roomNotice}</span></div> : <><div className="room-progress"><span>KART {Math.min(currentIndex + 1, totalCards)} <i>/ {String(totalCards).padStart(2, '0')}</i></span><div className="progress-track"><span style={{ width: `${Math.min(currentIndex + 1, totalCards) / totalCards * 100}%` }} /></div><span><Users size={14} /> 2</span></div><div className="scenario-card"><span className="scenario-top"><Heart size={14} /> {room.mode === 'kim' ? 'KİM DAHA ÇOK?' : room.mode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'OK MU, NOK MU?'} <span>{String(Math.min(currentIndex + 1, totalCards)).padStart(2, '0')}</span></span><div className="scenario-decoration">“</div><h1>{roomCard}</h1><span className="scenario-caption">{room.mode === 'kim' ? 'BEN Mİ, SEN Mİ?' : room.mode === 'kirmizi' ? 'KABUL EDEMEM Mİ, OLABİLİR Mİ?' : 'OK MU, NOK MU?'}</span></div><div className="voting-row"><button className={`vote-button vote-ok ${ownRoomAnswer === true ? 'selected' : ''}`} onClick={() => answerRoom(true)} disabled={hasAnsweredRoomCard || isRevealing || currentIndex >= totalCards}><span><Check size={28} strokeWidth={3} /></span><strong>{room.mode === 'kim' ? 'BEN' : room.mode === 'kirmizi' ? 'KABUL EDEMEM' : 'OK'}</strong><small>{room.mode === 'kim' ? 'BENİ SEÇ' : room.mode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'GEÇER'}</small></button><button className={`vote-button vote-nok ${ownRoomAnswer === false ? 'selected' : ''}`} onClick={() => answerRoom(false)} disabled={hasAnsweredRoomCard || isRevealing || currentIndex >= totalCards}><span><X size={28} strokeWidth={3} /></span><strong>{room.mode === 'kim' ? 'SEN' : room.mode === 'kirmizi' ? 'OLABİLİR' : 'NOK'}</strong><small>{room.mode === 'kim' ? 'SENİ SEÇ' : room.mode === 'kirmizi' ? 'SORUN DEĞİL' : 'RED FLAG'}</small></button></div><p className="vote-note">{isRevealing ? (hostAnswers[currentIndex] === guestAnswers[currentIndex] ? 'İkinizin Cevabı! Aynı Fikirdesiniz!' : 'İkinizin Cevabı! Zıt Düşündünüz!') : hasAnsweredRoomCard && !hasOpponentAnsweredRoomCard ? 'Rakibin cevabı bekleniyor...' : 'İçinden geldiği gibi cevapla 👀'}</p></>}</div>}
 
-    {(screen === 'room-result' || (screen === 'room-play' && roomComplete)) && activeRoomResult && <RoomResultPanel room={room} result={activeRoomResult} totalCards={totalCards} onReplay={async () => { try { const updated = room.demo ? await replayRoom(room.code) : await requestRoomRematch(room.code, room.playerId); setRoom((current) => ({ ...updated, playerId: current.playerId })) } catch (error) { window.alert(error.message) } }} onHome={() => setScreen('home')} />}
+    {(screen === 'room-result' || (screen === 'room-play' && roomComplete)) && activeRoomResult && <RoomResultPanel room={room} result={activeRoomResult} totalCards={totalCards} onReplay={replayRoomNow} onHome={() => setScreen('home')} />}
 
     <nav className="bottom-nav"><button className={['home', 'league', 'quiz', 'league-result'].includes(screen) ? 'nav-active' : ''} onClick={() => setScreen('home')}><Shield size={19} /><span>ARENA</span></button><button className={['room', 'room-play', 'room-result'].includes(screen) ? 'nav-active' : ''} onClick={() => setScreen('room')}><Heart size={19} /><span>MASA</span></button><button className={screen === 'leaderboard' ? 'nav-active' : ''} onClick={openLeaderboard}><Trophy size={19} /><span>SIRALAMA</span></button><button className={screen === 'profile' ? 'nav-active' : ''} onClick={() => { setProfileDraft(profileName); setScreen('profile') }}><Music2 size={19} /><span>PROFİL</span></button></nav>
     <div className="safe-space" />

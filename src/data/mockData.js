@@ -89,6 +89,75 @@ export const questions = {
   ],
 }
 
+categories.push(
+  { id: 'yeni_diziler', name: 'Yeni & Viral Diziler', subtitle: 'Replikleri yakala', rank: 'Dizi Profesörü', icon: '▶', color: 'purple', gradient: 'linear-gradient(135deg,#332344,#1d1a25)' },
+  { id: 'muzik_guncel', name: 'Müzik & Rap / Pop', subtitle: 'Playlist hafızanı sına', rank: 'Prodüktör', icon: '♫', color: 'pink', gradient: 'linear-gradient(135deg,#3b1c32,#211a25)' },
+  { id: 'guncel_viral', name: 'Güncel & Viral Gündem', subtitle: 'Keşfet akışını çöz', rank: 'Gündem Belirleyici', icon: '✦', color: 'blue', gradient: 'linear-gradient(135deg,#18283a,#191d26)' },
+)
+
+Object.assign(questions, {
+  yeni_diziler: [
+    q('Gibi’de Yılmaz, İlkkan ve Ersoy’un planları genellikle nasıl sonuçlanır?', 'Küçük bir mesele dev bir krize dönüşür', ['İlk denemede kusursuz işler', 'Üçü de aynı anda zengin olur', 'Bölüm ortasında uzaylılar gelir']),
+    q('Gibi’nin mizahında en sık rastlanan şey nedir?', 'Gündelik bir konunun absürt biçimde uzaması', ['Her bölümde polisiye cinayet', 'Sürekli tarihi savaşlar', 'Şarkı yarışması']),
+    q('Prens dizisinin ana mekânı hangi hayalî krallıktır?', 'Bongomia', ['Kıyıboyu', 'Zamunda', 'Gibiya']),
+    q('Prens’in baş karakteri sarayda en çok hangi özelliğiyle öne çıkar?', 'Umursamazlığı ve beklenmedik çıkışları', ['Kusursuz diplomasi planları', 'Savaş meydanındaki yenilmezliği', 'Krallık muhasebesi']),
+    q('Avrupa Yakası’nda Aslı’nın çalıştığı derginin adı nedir?', 'Avrupa Yakası', ['Plaza Hayatı', 'Burhan Magazin', 'Sütçüoğlu Postası']),
+    q('Avrupa Yakası’nın unutulmaz plaza karakterlerinden Burhan Altıntop’un alametifarikası nedir?', 'Kendine has tavrı ve gösterişli özgüveni', ['Sessizce arka planda kalması', 'Her işi ücretsiz yapması', 'Sürekli spor yorumlaması']),
+    q('Kızıl Goncalar hangi iki farklı çevrenin karşılaşmasını anlatır?', 'Seküler bir aile ile tarikat çevresini', ['İki rakip futbol takımını', 'Bir kasaba ile uzay kolonisini', 'İki yemek yarışmacısını']),
+    q('İnci Taneleri’nde Azem’in mesleği nedir?', 'Edebiyat öğretmeni', ['Doktor', 'Avukat', 'Müzisyen']),
+    q('İnci Taneleri ile viral olan dans sahneleri en çok hangi mekânla anılır?', 'Pavyon', ['Kütüphane', 'Stadyum', 'Havalimanı']),
+    q('Bir dizinin tek repliği sosyal medyada akıma dönüşürse ne olmuştur?', 'Replik fandomdan çıkıp meme diline karışmıştır', ['Dizi yayından kalkmıştır', 'Senaryo tamamen silinmiştir', 'Oyuncular kadrodan ayrılmıştır']),
+    q('Bölüm biter bitmez “bir tane daha” demenin platform dilindeki karşılığı nedir?', 'Binge-watch moduna girmek', ['Spoiler vermek', 'Fragman çekmek', 'Kanal değiştirmek']),
+    q('Bir dizinin sezon finalinden sonra en klasik izleyici hareketi hangisidir?', 'Teorileri yorumlarda sezon boyu tartışmak', ['Bütün karakterleri aynı kişi sanmak', 'Jeneriği baştan yazmak', 'Kumandayı dizinin yapımcısına yollamak']),
+  ],
+  muzik_guncel: [
+    q('Manifest adıyla anılan yeni nesil pop grubu hangi formatta geniş kitlelere ulaştı?', 'Şarkı, dans ve sosyal medya performanslarıyla', ['Yalnızca radyo tiyatrosuyla', 'Satranç turnuvasıyla', 'Spor haberleriyle']),
+    q('BLOK3’ün “Sevmeyi Denemedin” parçası hangi duygusal damara basar?', 'Aşk ve kırgınlık', ['Yemek tarifi', 'Uzay yolculuğu', 'Trafik kuralları']),
+    q('Semicenk dinlerken “biraz daha dertleneyim” hissi hangi türle en çok örtüşür?', 'Melodik, duygusal pop-rap', ['Opera aryası', 'Surf rock', 'Enstrümansız marş']),
+    q('Lvbel C5 parçalarında kısa ve akılda kalan nakaratların temel görevi nedir?', 'İlk dinleyişte dile dolanmak', ['Şarkıyı gizli belgeye çevirmek', 'Ritmi tamamen susturmak', 'Dinleyiciyi sınava sokmak']),
+    q('Ezhel’in müziği çoğunlukla hangi çizgide dolaşır?', 'Rap, reggae ve melodik etkilerin karışımında', ['Yalnızca klasik vals', 'Sessiz film müziğinde', 'Halk oyunları kayıtlarında']),
+    q('Taladro adı en çok hangi müzik hissiyle özdeşleşir?', 'Melankolik ve iç döken rap', ['Neşeli çocuk korosu', 'Tekno marşı', 'Enstrümantal caz standardı']),
+    q('Rope ve Agoni gibi isimleri playlist’e ekleyen biri muhtemelen ne arıyordur?', 'Daha karanlık ve duygusal rap tınıları', ['Sadece ninni', 'Doğa belgeseli sesi', 'Sessiz meditasyon']),
+    q('Bir şarkı TikTok’ta dans videosuyla yayılıp listelere taşınırsa ne kanıtlanır?', 'Kısa video akışı müzik keşfini hızlandırabilir', ['Şarkının süresi uzamıştır', 'Albüm kapağı değişmiştir', 'Ritim artık duyulmaz']),
+    q('“Manifestival” adı hangi iki fikri bir araya getiriyor?', 'Manifest ve festival enerjisini', ['Manifest ve futbol fikstürünü', 'Rap ve yemek tarifini', 'Pop ve hava durumunu']),
+    q('Bir parçanın nakaratını herkes biliyor ama sanatçıyı kimse çıkaramıyorsa ne yaşanmıştır?', 'Viral olmuş, sanatçı adı gölgede kalmıştır', ['Parça hiç yayımlanmamıştır', 'Nakarat sessize alınmıştır', 'Albüm fiziksel olarak silinmiştir']),
+    q('Rap’te “feat.” ibaresi neyi gösterir?', 'Başka bir sanatçının konuk katkısını', ['Şarkının canlı kaydedildiğini', 'Parçanın enstrümantal olduğunu', 'Albümün son parçasını']),
+    q('Bir playlist’in adı “gece 02.17 ve eski mesajlar” ise hangi ruh hâli baskındır?', 'Melankoli ve nostalji', ['Sabah sporu coşkusu', 'Yemek yarışması gerilimi', 'Tatil bavulu telaşı']),
+  ],
+  guncel_viral: [
+    q('“Doktor yok mu doktor” diye bağıran hamam böceği videoları internet mizahının hangi tarafını gösteriyor?', 'Absürt sesin farklı videolara uyarlanmasını', ['Her videonun haber bülteni olmasını', 'Bütün böceklerin oyuncu olmasını', 'İnternetin yalnızca tarif paylaşmasını']),
+    q('Bir akımın aynı sesle yüzlerce farklı versiyonu çıkarsa buna ne denir?', 'Meme’in yeniden yorumlanması', ['Dosyanın bozulması', 'Hesabın kapanması', 'Yayının sansürlenmesi']),
+    q('TikTok’ta bir sesin viral olması genellikle neyi tetikler?', 'Kullanıcıların o sesle kendi senaryolarını çekmesini', ['Sesin telefondan silinmesini', 'Videoların otomatik uzamasını', 'Yorumların kapanmasını']),
+    q('X’te bir konunun hızla gündeme taşınmasına ne denir?', 'Trend topic olması', ['Sessiz moda geçmesi', 'Taslakta kalması', 'Arşivden çıkmaması']),
+    q('Sokak röportajındaki beklenmedik tek cümle neden meme olur?', 'Kliplenip tekrar tekrar farklı bağlamlarda kullanıldığı için', ['Mikrofon pahalı olduğu için', 'Röportaj mutlaka canlı yayınlandığı için', 'Soru sayısı üçü geçmediği için']),
+    q('“POV: son maaşla ayın 3’ünde karşılaşmak” videosunun mizahı nerede?', 'Herkesin tanıdığı bir durumu abartmasında', ['Gerçek maaş bordrosu göstermesinde', 'Videonun sessiz olmasında', 'Takvimi ters çevirmesinde']),
+    q('Bir video “keşfete düştü” denince ne kastedilir?', 'Takipçi olmayanların akışında da görünmeye başladı', ['Telefon keşif gezisine çıktı', 'Video yalnızca taslakta kaldı', 'Hesap çevrimdışı oldu']),
+    q('“Hangisi daha önce viral oldu?” sorusunda en iyi strateji nedir?', 'İki akımın çıkış bağlamını ve dönemini hatırlamak', ['En uzun videoyu seçmek', 'İki cevabı da işaretlemek', 'Yorum sayısını tahmin etmek']),
+    q('Bir meme’i açıklamak zorunda kalıyorsan genellikle ne olmuştur?', 'Mizahın bağlamı kaybolmuştur', ['Meme dünya mirası olmuştur', 'Telefonun pili bitmiştir', 'Video yüksek çözünürlüktedir']),
+    q('Yapay zekâ ile konuşturulan böcek karakterleri neden kolayca paylaşılır?', 'Gerçek dışı görüntü ile tanıdık sesin absürtlüğü birleşir', ['Böcekler hesap açtığı için', 'Videolar hep on saat sürdüğü için', 'Paylaşım tuşu gizlendiği için']),
+    q('Bir akımın “cringe” bulunmasına rağmen izlenmeye devam etmesi neyi anlatır?', 'İnternetin utanma ve merak arasında gidip geldiğini', ['Akımın hiç görülmediğini', 'Kimsenin yorum yapmadığını', 'Sesin tamamen kapalı olduğunu']),
+    q('Grup sohbetine bağlamsız bir meme atmanın en olası sonucu nedir?', 'Birinin “bunu niye gördüm” diye sorması', ['Sohbetin otomatik silinmesi', 'Telefonların güncellenmesi', 'Herkesin aynı anda çevrimdışı olması']),
+  ],
+})
+
+export const kirmiziCizgiCards = [
+  'Eski sevgilisiyle aynı iş yerinde çalışmak', 'Telefon şifresini paylaşmamak', 'Story’de seni gizlemek', 'Arkadaşlarının yanında tartışınca sessiz kalmak',
+  'Her kavgada ayrılığı ağzına almak', 'Konumunu habersiz takip etmek', 'Eski sevgiliyle her gün mesajlaşmak', 'Özel bir tartışmayı arkadaş grubuna taşımak',
+  'Mesajını görüp saatlerce çevrimiçi kalmak', 'Önemli gününü unutup “abartma” demek', 'Sosyal medyada ilişkiyi tamamen saklamak', 'Her hesabı kuruşu kuruşuna bölmek',
+  'Tartışırken telefonunu masaya fırlatmak', 'Arkadaşlarının sana saygısızlığına gülüp geçmek', 'Planları son dakika haber vermeden iptal etmek', 'Şaka diye hassas olduğun konuyu sürekli açmak',
+  'İzin almadan özel fotoğrafını paylaşmak', 'Her buluşmada eski ilişkileri anlatmak', 'Sınır koyunca seni suçlu hissettirmek', 'Telefonuna bakmak için uyumanı beklemek',
+  'Ailesinin her kararınıza karışmasına göz yummak', 'Sır verdiğinde bunu başkasına anlatmak', 'Özür dileyip aynı şeyi ertesi gün tekrarlamak', 'Buluşmada sürekli başkalarıyla flört etmek',
+]
+
+export const kimDahaCokCards = [
+  'Kim daha çok geç kalır?', 'Kim daha çok eski mesajları okur?', 'Kim daha çok sinirlenince susar?', 'Kim daha çok gereksiz alışveriş yapar?',
+  'Kim daha çok hesap öderken kaybolur?', 'Kim daha çok “beş dakikaya hazırım” deyip yarım saat oyalanır?', 'Kim daha çok film seçerken uyuyakalır?', 'Kim daha çok buzdolabını açıp hiçbir şey almadan kapatır?',
+  'Kim daha çok yanlış kişiye mesaj atar?', 'Kim daha çok tatilde valize evi sığdırır?', 'Kim daha çok navigasyona rağmen yolu şaşırır?', 'Kim daha çok “ben demiştim” der?',
+  'Kim daha çok sipariş verirken menüyü üç kez değiştirir?', 'Kim daha çok şarkı sözünü yanlış söyler?', 'Kim daha çok alarmı erteleyip suçu alarma atar?', 'Kim daha çok fotoğraf çekip hiçbirini paylaşmaz?',
+  'Kim daha çok tartışmada konuyu 2019’a kadar götürür?', 'Kim daha çok arkadaş grubunda plan yapıp son anda vazgeçer?', 'Kim daha çok dizi spoiler’ı ağzından kaçırır?', 'Kim daha çok telefonunu evde ararken elinde tutar?',
+  'Kim daha çok “son bölüm” deyip sabaha kadar izler?', 'Kim daha çok indirim var diye ihtiyacı olmayan şeyi alır?', 'Kim daha çok yanlışlıkla sesli mesaj kaydeder?', 'Kim daha çok buluşma yerini son anda değiştirir?',
+]
+
 export const scenarios = [
   'Dondurmayı yalamadan ısırarak yiyor.',
   'Derbi akşamı sevgilinin buluşma teklifini maç var diye iptal etmek.',
