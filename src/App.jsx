@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Copy, Crown, Flame, Gamepad2, Heart, Medal, Music2, Pencil, Plus, Share2, Shield, Sparkles, Swords, Trophy, Users, Volume2, VolumeX, X, Zap } from 'lucide-react'
 import { categories, questions, dailyQuestions } from './data/mockData'
 import { createRoom, getRoom, joinRoom, requestRoomRematch, startGroupRoom, submitAnswer, subscribeToRoom } from './services/roomService'
-import { getTopLeaderboardScores, saveLeaderboardScore } from './services/leaderboardService'
+import { getTopLeaderboardScores, saveLeaderboardScore, updatePlayerLeaderboardProfile } from './services/leaderboardService'
 import { playSoundEffect } from './services/soundService'
 import './App.css'
 
@@ -10,6 +10,16 @@ const money = (value) => new Intl.NumberFormat('tr-TR').format(value)
 const groupModes = new Set(['aile_meclisi', 'aile_kim_daha_cok', 'grup_kim_daha_cok'])
 const roomModeOptions = [['ok', 'OK mu, NOK mu?', 'Gündelik durumlara ortak karar verin'], ['kirmizi', 'Kırmızı Çizgi', 'İlişkide sınırlar nerede başlıyor?'], ['kim', 'Kim Daha Çok?', 'Birbirinizi ne kadar iyi tanıyorsunuz?'], ['aile_meclisi', 'Aile Meclisi', 'Aileden herkes aynı masada'], ['aile_kim_daha_cok', 'Ailede Kim Daha Çok?', 'Aile üyeleri birbirine oy versin'], ['grup_kim_daha_cok', 'Arkadaş Grubu: Kim Daha Çok?', '10 kişiye kadar grup oylaması']]
 const localDateKey = (date = new Date()) => date.toLocaleDateString('sv-SE')
+const getOrCreatePlayerId = () => {
+  const existing = localStorage.getItem('kult_player_id')
+  if (existing) return existing
+  const generated = globalThis.crypto?.randomUUID?.() || 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const value = Math.floor(Math.random() * 16)
+    return (character === 'x' ? value : (value & 0x3) | 0x8).toString(16)
+  })
+  localStorage.setItem('kult_player_id', generated)
+  return generated
+}
 const avatars = [{ id: 'cat', label: 'Kedi', icon: '🐱' }, { id: 'rabbit', label: 'Tavşan', icon: '🐰' }, { id: 'fox', label: 'Tilki', icon: '🦊' }, { id: 'wolf', label: 'Kurt', icon: '🐺' }, { id: 'lion', label: 'Aslan', icon: '🦁' }, { id: 'panda', label: 'Panda', icon: '🐼' }, { id: 'owl', label: 'Baykuş', icon: '🦉' }, { id: 'dragon', label: 'Ejderha', icon: '🐉' }, { id: 'bear', label: 'Ayı', icon: '🐻' }, { id: 'dog', label: 'Köpek', icon: '🐶' }, { id: 'eagle', label: 'Şahin', icon: '🦅' }, { id: 'crow', label: 'Karga', icon: '🐦‍⬛' }]
 const getWeekKey = (date = new Date()) => {
   const value = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
@@ -148,6 +158,8 @@ function App() {
   const [seconds, setSeconds] = useState(10)
   const [leagueScore, setLeagueScore] = useState(0)
   const [correctAnswers, setCorrectAnswers] = useState(0)
+  const [speedTime, setSpeedTime] = useState(0)
+  const [playerId] = useState(getOrCreatePlayerId)
   const [answer, setAnswer] = useState(null)
   const [room, setRoom] = useState(null)
   const [roomInput, setRoomInput] = useState('')
@@ -186,6 +198,7 @@ function App() {
   const earnedRank = category
     ? getRankForAccuracy(category.id, Math.round(correctAnswers / Math.max(currentQuestions.length, 1) * 100))
     : ''
+  const arenaScore = currentQuestions.length ? Math.round((correctAnswers / currentQuestions.length) * 800 + (speedTime / (currentQuestions.length * 10)) * 200) : 0
   const roomCode = room?.code
   const isGroupRoom = Boolean(room && groupModes.has(room.game_mode || room.mode))
   const roomParticipants = room?.participants ?? []
@@ -225,8 +238,9 @@ function App() {
       setLeaderboardLoading(true)
       setLeaderboardError('')
       try {
-        await saveLeaderboardScore({ playerName: displayName, category: category.id, score: leagueScore, title: earnedRank, avatar: profileAvatar, weekKey: getWeekKey() })
+        await saveLeaderboardScore({ playerId, username: displayName, categoryId: category.id, score: arenaScore, title: earnedRank, avatar: profileAvatar, weekKey: getWeekKey(), testInfo: `${correctAnswers}/${currentQuestions.length} doğru · ${currentQuestions.length} soru · %${Math.round(correctAnswers / currentQuestions.length * 100)}` })
         setLeaders(await getTopLeaderboardScores(category.id, getWeekKey()))
+        setLeagueScore(arenaScore)
       } catch (error) {
         console.error('Liderlik tablosu yüklenemedi:', error)
         setLeaderboardError('Skorun kaydedilemedi. Lütfen biraz sonra yeniden dene.')
@@ -239,11 +253,12 @@ function App() {
     setQuestionIndex((value) => value + 1)
     setSeconds(10)
     setAnswer(null)
-  }, [questionIndex, currentQuestions.length, displayName, category, leagueScore, earnedRank, profileAvatar])
+  }, [questionIndex, currentQuestions.length, displayName, category, arenaScore, correctAnswers, earnedRank, profileAvatar, playerId])
 
   const chooseAnswer = useCallback((index, timedOut = false) => {
     if (answer !== null) return
     setAnswer(index)
+    setSpeedTime((value) => value + seconds)
     const correct = !timedOut && index === currentQuestion.answer
     playSoundEffect(category.id, timedOut || !correct ? 'wrong' : 'success', soundEnabled)
     if (correct) {
@@ -393,23 +408,31 @@ function App() {
   const startCategory = (count) => {
     const pool = [...(questions[pendingCategory.id] || [])].sort(() => Math.random() - 0.5)
     const selected = count === 'all' ? pool : pool.slice(0, Math.min(Number(count), pool.length))
-    setCategory(pendingCategory); setSelectedQuestions(selected); setQuestionIndex(0); setSeconds(10); setAnswer(null); setLeagueScore(0); setCorrectAnswers(0); setScreen('quiz')
+    setCategory(pendingCategory); setSelectedQuestions(selected); setQuestionIndex(0); setSeconds(10); setAnswer(null); setLeagueScore(0); setCorrectAnswers(0); setSpeedTime(0); setScreen('quiz')
   }
   const startRoom = (nextRoom) => { roomAdvancing.current = false; roomRound.current = nextRoom.round ?? 1; setCurrentIndex(0); setMyAnswers([]); setIsRevealing(false); setRoom(nextRoom); setRoomResult(null); setRoomNotice(!nextRoom.guest_name && !nextRoom.guestName && nextRoom.status === 'waiting' ? 'Arkadaşın katılınca oyun başlayacak…' : 'İkinci oyuncu bağlandı. Oyun başladı!'); setScreen('room-play') }
   const createOnlineRoom = async () => { try { startRoom(await createRoom(displayName, selectedRoomMode || 'ok')) } catch (error) { window.alert(error.message) } }
   const openRoom = async () => { try { startRoom(await joinRoom(roomInput, displayName)) } catch (error) { window.alert(error.message) } }
   const launchGroupRoom = async () => { try { const updated = await startGroupRoom(room.code, room.playerId); setRoom((current) => ({ ...updated, playerId: current.playerId })) } catch (error) { window.alert(error.message) } }
-  const saveProfile = (event) => {
+  const saveProfile = async (event) => {
     event.preventDefault()
     const name = profileDraft.trim().slice(0, 24)
     setProfileName(name)
     setProfileDraft(name)
     localStorage.setItem('kult_arena_profile', JSON.stringify({ name, avatar: profileAvatar }))
     setProfileEditing(false)
+    try {
+      await updatePlayerLeaderboardProfile(playerId, name || 'Misafir Oyuncu', profileAvatar)
+      setAccountNotice('Profil bilgilerin sıralamadaki kayıtlarına uygulandı.')
+    } catch (error) {
+      console.error('Profil bilgileri güncellenemedi:', error)
+      setAccountNotice('Profilin kaydedildi ancak sıralamadaki eski kayıtlar güncellenemedi.')
+    }
   }
   const chooseAvatar = (id) => {
     setProfileAvatar(id)
-    localStorage.setItem('kult_arena_profile', JSON.stringify({ name: profileName, avatar: id }))
+    setProfileDraft(profileName)
+    setProfileEditing(true)
   }
   const linkAccount = (event) => {
     event.preventDefault()
@@ -468,7 +491,7 @@ function App() {
       window.alert(error.message)
     }
   }
-  const shareText = `${category?.name} ${earnedRank} unvanı! ${leagueScore} puanla Kült Arena'da zirveye oynuyorum. Sıradaki düello sende!`
+  const shareText = `${category?.name} ${earnedRank} unvanı! ${arenaScore} Arena puanıyla Kült Arena'da zirveye oynuyorum. Sıradaki düello sende!`
   const copyShare = async () => { await navigator.clipboard?.writeText(shareText); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
 
   return <main className="app-shell">
@@ -492,7 +515,7 @@ function App() {
         <div className="room-feature-copy"><h2>Canlı Oda<br />Kur veya Katıl</h2><p>Arkadaşlarınla, ailenle ya da<br />partnerinle aynı oyunda buluş.</p><span className="feature-action pink-action">OYUN MODLARINI GÖR <ChevronRight size={14} /></span></div>
         <div className="feature-foot"><span><Users size={14} /> 2–10 OYUNCU</span><span><Gamepad2 size={14} /> CANLI ODA</span><span><Heart size={14} /> OK / NOK</span></div>
       </section>
-      <div className="arena-join-card"><div><strong>Oda Koduyla Katıl</strong><small>Arkadaşının paylaştığı 4 haneli kodu gir.</small></div><div className="join-row"><input value={roomInput} onChange={(event) => setRoomInput(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="0000" aria-label="4 haneli oda kodu" /><button onClick={openRoom} disabled={roomInput.length !== 4}>KODA KATIL <ArrowRight size={15} /></button></div></div>
+
       <button className="home-bottom profile-home-card" onClick={() => { setProfileDraft(profileName); setScreen('profile') }}><div><span className="bottom-icon"><Medal size={17} /></span><div><strong>{displayName}</strong><small>{profileName ? 'Profilin hazır' : 'İsmini profilinden ekleyebilirsin'}</small></div></div><ChevronRight size={17} className="home-profile-chevron" /></button>
     </div>}
 
@@ -511,17 +534,17 @@ function App() {
       <div className="quiz-footer"><span><Zap size={15} /> DOĞRU CEVAP +{100 + seconds * 10} PUAN</span><span>{answer !== null ? (answer === currentQuestion.answer ? 'HARİKA! ?' : 'SIRADAKİ SORU') : 'HIZLI CEVAPLA, BONUSU KAP'}</span></div>
     </div>}
 
-    {screen === 'league-result' && <div className="page-content result-page"><div className="result-emblem"><Trophy size={35} /></div><span className="eyebrow">TUR TAMAMLANDI</span><h1>Konseydeki<br />yerin belli.</h1><div className="rank-card" style={{ '--rank-bg': category.gradient }}><span className="rank-card-label">KAZANDIĞIN UNVAN</span><div className="rank-icon">{category.icon}</div><strong>{earnedRank}</strong><small>{category.name} · %{Math.round(correctAnswers / currentQuestions.length * 100)} başarı</small><div className="rank-score"><span>{displayName.toUpperCase()} · TOPLAM PUAN</span><b>+{money(leagueScore)}</b></div></div>{!profileName && <p className="profile-reminder">Kayıtlı profil ismi yok; skorun “Misafir Oyuncu” adıyla kaydedildi. Profilinden bir isim ekleyebilirsin.</p>}<button className="primary-button copy-button" onClick={copyShare}><Share2 size={17} /> {copied ? 'KOPYALANDI!' : 'UNVANINI PAYLAŞ'} {copied ? <Check size={16} /> : <Copy size={15} />}</button><section className="leaderboard"><div className="leader-heading"><div><span className="eyebrow">{category.name.toUpperCase()} · {getWeekKey()}</span><h2>Liderlik Tablosu</h2></div><span className="week-chip">HAFTALIK</span></div>{leaderboardLoading ? <p className="leader-message">Skorlar yükleniyor…</p> : leaderboardError ? <p className="leader-message leader-error">{leaderboardError}</p> : leaders.length ? leaders.map((leader, index) => <div className="leader-row" key={leader.id}><span className={`leader-place place-${index + 1}`}>{index === 0 ? <Crown size={15} /> : String(index + 1).padStart(2, '0')}</span><span className="leader-avatar">{avatars.find((item) => item.id === leader.avatar)?.icon || '🎮'}</span><span className="leader-name"><b>{leader.player_name}</b><small>{leader.title}</small></span><strong>{money(leader.score)} <small>PUAN</small></strong></div>) : <p className="leader-message">Bu kategoride bu hafta henüz skor yok.</p>}</section><button className="secondary-button" onClick={() => setScreen('home')}>BAŞKA LİG SEÇ</button></div>}
+    {screen === 'league-result' && <div className="page-content result-page"><div className="result-emblem"><Trophy size={35} /></div><span className="eyebrow">TUR TAMAMLANDI</span><h1>Konseydeki<br />yerin belli.</h1><div className="rank-card" style={{ '--rank-bg': category.gradient }}><span className="rank-card-label">KAZANDIĞIN UNVAN</span><div className="rank-icon">{category.icon}</div><strong>{earnedRank}</strong><small>{category.name} · %{Math.round(correctAnswers / currentQuestions.length * 100)} başarı</small><div className="rank-score"><span>{displayName.toUpperCase()} · ARENA PUANI</span><b>{money(arenaScore)}</b></div></div>{!profileName && <p className="profile-reminder">Kayıtlı profil ismi yok; skorun “Misafir Oyuncu” adıyla kaydedildi. Profilinden bir isim ekleyebilirsin.</p>}<button className="primary-button copy-button" onClick={copyShare}><Share2 size={17} /> {copied ? 'KOPYALANDI!' : 'UNVANINI PAYLAŞ'} {copied ? <Check size={16} /> : <Copy size={15} />}</button><section className="leaderboard"><div className="leader-heading"><div><span className="eyebrow">{category.name.toUpperCase()} · {getWeekKey()}</span><h2>Liderlik Tablosu</h2></div><span className="week-chip">HAFTALIK</span></div>{leaderboardLoading ? <p className="leader-message">Skorlar yükleniyor…</p> : leaderboardError ? <p className="leader-message leader-error">{leaderboardError}</p> : leaders.length ? leaders.map((leader, index) => <div className="leader-row" key={leader.id}><span className={`leader-place place-${index + 1}`}>{index === 0 ? <Crown size={15} /> : String(index + 1).padStart(2, '0')}</span><span className="leader-avatar">{avatars.find((item) => item.id === leader.avatar)?.icon || '🎮'}</span><span className="leader-name"><b>{leader.player_name}</b><small>{leader.title}</small></span><strong>{money(leader.score)} <small>PUAN</small><small className="score-test-badge">{leader.test_info}</small></strong></div>) : <p className="leader-message">Bu kategoride bu hafta henüz skor yok.</p>}</section><button className="secondary-button" onClick={() => setScreen('home')}>BAŞKA LİG SEÇ</button></div>}
 
     {screen === 'profile' && <div className="page-content profile-page"><button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ANA EKRAN</button><div className="section-heading"><span className="eyebrow">OYUNCU KARTI</span><h1>Profilini<br />kişiselleştir.</h1><p>Oyuncu adın ve avatarın sıralamada görünür.</p></div><div className="profile-card"><div className="profile-avatar">{selectedAvatar.icon}</div><span className="eyebrow">SEÇİLİ PROFİL</span><strong>{displayName}</strong><small>{selectedAvatar.label} · {profileName ? 'Profilin hazır' : 'Henüz özel bir isim kaydetmedin'}</small>{!profileEditing && <button className="profile-edit-button" onClick={() => { setProfileDraft(profileName); setProfileEditing(true) }}><Pencil size={14} /> Düzenle</button>}<div className="profile-points"><Zap size={15} /> {money(totalScore)} TOPLAM PUAN</div></div><section className="avatar-picker"><span className="eyebrow">AVATARINI SEÇ</span><div className="avatar-grid">{avatars.map((avatar) => <button type="button" key={avatar.id} title={avatar.label} aria-label={avatar.label} aria-pressed={profileAvatar === avatar.id} className={profileAvatar === avatar.id ? 'avatar-choice avatar-selected' : 'avatar-choice'} onClick={() => chooseAvatar(avatar.id)}>{avatar.icon}</button>)}</div></section>{profileEditing && <form className="profile-form" onSubmit={saveProfile}><label htmlFor="profile-name">KULLANICI ADI / İSİM</label><input id="profile-name" value={profileDraft} maxLength={24} placeholder="Örn. Sıla veya test1" onChange={(event) => setProfileDraft(event.target.value)} /><button className="primary-button" type="submit">KAYDET <Check size={16} /></button></form>}<section className="account-card"><span className="eyebrow">HESABINI KORU</span><p>Profilini e-posta adresinle güvenceye al.</p><form className="account-form" onSubmit={linkAccount}><input type="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} placeholder="E-posta adresin" required /><button type="submit">E-posta ile bağla</button></form>{accountNotice && <small className="account-notice">{accountNotice}</small>}</section>{!profileName && <p className="profile-reminder">Bir isim kaydedene kadar lig skorların “Misafir Oyuncu” adıyla görünür.</p>}</div>}
 
-    {screen === 'leaderboard' && <div className="page-content global-leaderboard"><button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ANA EKRAN</button><div className="section-heading"><span className="eyebrow">KONSEY SIRALAMASI · {getWeekKey()}</span><h1>Arena’nın<br />en iyileri.</h1><p>Haftalık sıralama her Pazartesi sıfırlanır.</p></div><div className="leader-tabs"><button className={leaderboardCategory === 'all' ? 'leader-tab active' : 'leader-tab'} onClick={() => setLeaderboardCategory('all')}>Genel</button>{categories.map((item) => <button key={item.id} className={leaderboardCategory === item.id ? 'leader-tab active' : 'leader-tab'} onClick={() => setLeaderboardCategory(item.id)}>{item.name}</button>)}</div><section className="leaderboard"><div className="leader-heading"><div><span className="eyebrow">{leaderboardCategory === 'all' ? 'TÜM KATEGORİLER' : categories.find((item) => item.id === leaderboardCategory)?.name.toUpperCase()}</span><h2>İlk 10 Oyuncu</h2></div><Trophy size={18} className="global-trophy" /></div>{globalLeaderboardLoading ? <p className="leader-message">Skorlar yükleniyor…</p> : globalLeaderboardError ? <p className="leader-message leader-error">{globalLeaderboardError}</p> : globalLeaders.length ? globalLeaders.map((leader, index) => { const podium = { kv: ['Baron', 'Kılıç', 'Polat'], ezel: ['Ezel', 'Eyşan', 'Ramiz Dayı'], yeni_diziler: ['Dizi Profesörü', 'İlkkan', 'Yılmaz'], muzik_guncel: ['Prodüktör', 'MC', 'Beatmaker'], guncel_viral: ['Gündem Belirleyici', 'Trend Avcısı', 'Viral Kralı'] }; const fallback = { all: ['Kült Efsanesi', 'Arena Ustası', 'Şampiyon'], kv: ['Baron', 'Kılıç', 'Polat'], ezel: ['Ezel', 'Eyşan', 'Ramiz Dayı'], yeni_diziler: ['Dizi Profesörü', 'İlkkan', 'Yılmaz'], muzik_guncel: ['Prodüktör', 'MC', 'Beatmaker'], guncel_viral: ['Gündem Belirleyici', 'Trend Avcısı', 'Viral Kralı'] }; const titles = fallback[leaderboardCategory] || podium[leader.category] || ['Kült Efsanesi', 'Arena Ustası', 'Şampiyon']; const title = titles[index] || ({ kv: 'Konsey Üyesi', ezel: 'Kumarhane Müdavimi', yeni_diziler: 'Binge Watcher', muzik_guncel: 'Dinleyici', guncel_viral: 'Keşfet Gezgini', all: 'Oyuncu' }[leaderboardCategory] || 'Oyuncu'); const avatar = avatars.find((item) => item.id === leader.avatar)?.icon || '🎮'; return <div className="leader-row global-leader-row" key={leader.id}><span className={`leader-place place-${index + 1}`}>{index === 0 ? <Crown size={15} /> : String(index + 1).padStart(2, '0')}</span><span className="leader-avatar">{avatar}</span><span className="leader-name"><b>{leader.player_name}</b><small>{title}</small></span><strong>{money(leader.score)} <small>PUAN</small></strong></div> }) : <p className="leader-message">Bu hafta henüz skor yok.</p>}</section></div>}
+    {screen === 'leaderboard' && <div className="page-content global-leaderboard"><button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ANA EKRAN</button><div className="section-heading"><span className="eyebrow">KONSEY SIRALAMASI · {getWeekKey()}</span><h1>Arena’nın<br />en iyileri.</h1><p>Haftalık sıralama her Pazartesi sıfırlanır.</p></div><div className="leader-tabs"><button className={leaderboardCategory === 'all' ? 'leader-tab active' : 'leader-tab'} onClick={() => setLeaderboardCategory('all')}>Genel</button>{categories.map((item) => <button key={item.id} className={leaderboardCategory === item.id ? 'leader-tab active' : 'leader-tab'} onClick={() => setLeaderboardCategory(item.id)}>{item.name}</button>)}</div><section className="leaderboard"><div className="leader-heading"><div><span className="eyebrow">{leaderboardCategory === 'all' ? 'TÜM KATEGORİLER' : categories.find((item) => item.id === leaderboardCategory)?.name.toUpperCase()}</span><h2>İlk 10 Oyuncu</h2></div><Trophy size={18} className="global-trophy" /></div>{globalLeaderboardLoading ? <p className="leader-message">Skorlar yükleniyor…</p> : globalLeaderboardError ? <p className="leader-message leader-error">{globalLeaderboardError}</p> : globalLeaders.length ? globalLeaders.map((leader, index) => { const podium = { kv: ['Baron', 'Kılıç', 'Polat'], ezel: ['Ezel', 'Eyşan', 'Ramiz Dayı'], yeni_diziler: ['Dizi Profesörü', 'İlkkan', 'Yılmaz'], muzik_guncel: ['Prodüktör', 'MC', 'Beatmaker'], guncel_viral: ['Gündem Belirleyici', 'Trend Avcısı', 'Viral Kralı'] }; const fallback = { all: ['Kült Efsanesi', 'Arena Ustası', 'Şampiyon'], kv: ['Baron', 'Kılıç', 'Polat'], ezel: ['Ezel', 'Eyşan', 'Ramiz Dayı'], yeni_diziler: ['Dizi Profesörü', 'İlkkan', 'Yılmaz'], muzik_guncel: ['Prodüktör', 'MC', 'Beatmaker'], guncel_viral: ['Gündem Belirleyici', 'Trend Avcısı', 'Viral Kralı'] }; const titles = fallback[leaderboardCategory] || podium[leader.category] || ['Kült Efsanesi', 'Arena Ustası', 'Şampiyon']; const title = titles[index] || ({ kv: 'Konsey Üyesi', ezel: 'Kumarhane Müdavimi', yeni_diziler: 'Binge Watcher', muzik_guncel: 'Dinleyici', guncel_viral: 'Keşfet Gezgini', all: 'Oyuncu' }[leaderboardCategory] || 'Oyuncu'); const avatar = avatars.find((item) => item.id === leader.avatar)?.icon || '🎮'; return <div className="leader-row global-leader-row" key={leader.id}><span className={`leader-place place-${index + 1}`}>{index === 0 ? <Crown size={15} /> : String(index + 1).padStart(2, '0')}</span><span className="leader-avatar">{avatar}</span><span className="leader-name"><b>{leader.player_name}</b><small>{title}</small></span><strong>{money(leader.score)} <small>PUAN</small><small className="score-test-badge">{leader.test_info}</small></strong></div> }) : <p className="leader-message">Bu hafta henüz skor yok.</p>}</section></div>}
 
     {screen === 'room' && <div className="page-content room-setup">
       <button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ARENAYA DÖN</button>
       {!selectedRoomMode ? <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> ARKADAŞ & AİLE MODLARI</span><h1>Hangi masaya<br />oturuyoruz?</h1><p>İki kişilik veya kalabalık bir masa seç.</p></div><div className="room-mode-grid">
         {roomModeOptions.map(([mode, title, description]) => <button key={mode} className="room-mode-card" onClick={() => setSelectedRoomMode(mode)}><span className="setup-icon"><Heart size={20} /></span><strong>{title}</strong><small>{description}</small><ChevronRight size={17} /></button>)}
-      </div></> : <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> {selectedRoomMode === 'ok' ? 'OK MU, NOK MU?' : selectedRoomMode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : selectedRoomMode === 'kim' ? 'KİM DAHA ÇOK?' : selectedRoomMode === 'aile_meclisi' ? 'AİLE MECLİSİ' : selectedRoomMode === 'aile_kim_daha_cok' ? 'AİLEDE KİM DAHA ÇOK?' : 'ARKADAŞ GRUBU'}</span><h1>Masaya kimleri<br />çağırıyoruz?</h1><p>Odayı kur, kodu arkadaşlarınla paylaş.</p></div><div className="room-profile-note">Oyuncu adı: <strong>{displayName}</strong> <button onClick={() => setScreen('profile')}>Düzenle</button></div><button className="create-room-card" onClick={createOnlineRoom}><span className="setup-icon"><Plus size={22} /></span><span><strong>Oda Kur</strong><small>4 haneli kod oluştur, arkadaşını davet et</small></span><ChevronRight size={18} /></button><div className="room-how"><span>01 <small>MASANI KUR</small></span><span className="how-line" /><span>02 <small>10 KART OYNA</small></span><span className="how-line" /><span>03 <small>SONUCU GÖR</small></span></div></>}
+      </div><div className="arena-join-card"><div><strong>Oda Koduyla Katıl</strong><small>Arkadaşının paylaştığı 4 haneli kodu gir.</small></div><div className="join-row"><input value={roomInput} onChange={(event) => setRoomInput(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="0000" aria-label="4 haneli oda kodu" /><button onClick={openRoom} disabled={roomInput.length !== 4}>KODA KATIL <ArrowRight size={15} /></button></div></div></> : <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> {selectedRoomMode === 'ok' ? 'OK MU, NOK MU?' : selectedRoomMode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : selectedRoomMode === 'kim' ? 'KİM DAHA ÇOK?' : selectedRoomMode === 'aile_meclisi' ? 'AİLE MECLİSİ' : selectedRoomMode === 'aile_kim_daha_cok' ? 'AİLEDE KİM DAHA ÇOK?' : 'ARKADAŞ GRUBU'}</span><h1>Masaya kimleri<br />çağırıyoruz?</h1><p>Odayı kur, kodu arkadaşlarınla paylaş.</p></div><div className="room-profile-note">Oyuncu adı: <strong>{displayName}</strong> <button onClick={() => setScreen('profile')}>Düzenle</button></div><button className="create-room-card" onClick={createOnlineRoom}><span className="setup-icon"><Plus size={22} /></span><span><strong>Oda Kur</strong><small>4 haneli kod oluştur, arkadaşını davet et</small></span><ChevronRight size={18} /></button><div className="room-how"><span>01 <small>MASANI KUR</small></span><span className="how-line" /><span>02 <small>10 KART OYNA</small></span><span className="how-line" /><span>03 <small>SONUCU GÖR</small></span></div></>}
     </div>}
 
     {screen === 'room-play' && room && !roomComplete && <div className="page-content room-game"><button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ARENAYA DÖN</button><div className="room-code-pill"><span className="live-dot" /> ODA KODU <b>{room.code}</b><button onClick={() => navigator.clipboard?.writeText(room.code)} aria-label="Kodu kopyala"><Copy size={14} /></button></div><span className="room-self-avatar" title={selectedAvatar.label}>{selectedAvatar.icon} {displayName}</span>{roomWaiting ? isGroupRoom ? <GroupLobby room={room} onStart={launchGroupRoom} /> : <div className="waiting-room"><div className="waiting-orbit"><Users size={30} /></div><span className="eyebrow">ODA HAZIR</span><h1>Arkadaşın<br />bekleniyor…</h1><p>Oda kodunu arkadaşına gönder. Katıldığı anda oyun iki ekranda da başlayacak.</p><div className="waiting-code">{room.code}</div><span className="waiting-hint"><span className="live-dot" /> {roomNotice}</span></div> : <><div className="room-progress"><span>KART {Math.min(currentIndex + 1, totalCards)} <i>/ {String(totalCards).padStart(2, '0')}</i></span><div className="progress-track"><span style={{ width: `${Math.min(currentIndex + 1, totalCards) / totalCards * 100}%` }} /></div><span><Users size={14} /> {isGroupRoom ? `${answeredPlayers} / ${roomParticipants.length}` : '2'}</span></div><div className="scenario-card"><span className="scenario-top"><Heart size={14} /> {roomModeTitle} <span>{String(Math.min(currentIndex + 1, totalCards)).padStart(2, '0')}</span></span><div className="scenario-decoration">“</div><h1>{roomCard}</h1><span className="scenario-caption">{room.mode === 'kim' ? 'BEN Mİ, SEN Mİ?' : room.mode === 'kirmizi' ? 'KABUL EDEMEM Mİ, OLABİLİR Mİ?' : isGroupRoom ? 'OY VERECEĞİN KİŞİYİ SEÇ' : 'OK MU, NOK MU?'}</span></div><RoomVotingChoices room={room} answer={ownRoomAnswer} disabled={hasAnsweredRoomCard || isRevealing || currentIndex >= totalCards} onAnswer={answerRoom} /><p className="vote-note">{roomVoteStatus}</p></>}</div>}

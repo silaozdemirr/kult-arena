@@ -80,3 +80,5 @@ h1,h2,p { margin-top: 0; }
 .room-self-avatar { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; margin: 8px 0 2px; border: 1px solid #443746; border-radius: 9px; color: #d6c5d7; background: #211d24; font-size: 10px; }
 
 .arena-join-card { display: grid; gap: 10px; padding: 13px; margin: 0 0 15px; border: 1px solid #342d36; border-radius: 14px; background: #19171c; }.arena-join-card>div:first-child strong,.arena-join-card>div:first-child small { display: block; }.arena-join-card>div:first-child strong { color: #e7dce8; font-size: 11px; }.arena-join-card>div:first-child small { margin-top: 4px; color: #928a96; font-size: 9px; }
+
+.score-test-badge { display: inline-block !important; padding: 2px 5px; margin-left: 4px; border: 1px solid #514052; border-radius: 5px; color: #d1b4cf !important; font-size: 7px !important; font-weight: 600; white-space: nowrap; }

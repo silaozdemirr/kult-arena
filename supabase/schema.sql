@@ -7,16 +7,28 @@ create table if not exists public.leaderboard (
   title text not null,
   avatar text not null default 'cat',
   week_key text not null default '',
+  player_id uuid,
+  username text,
+  category_id text,
+  test_info text not null default '',
   created_at timestamptz not null default now()
 );
 
 alter table public.leaderboard add column if not exists avatar text not null default 'cat';
 alter table public.leaderboard add column if not exists week_key text not null default '';
+alter table public.leaderboard add column if not exists player_id uuid;
+alter table public.leaderboard add column if not exists username text;
+alter table public.leaderboard add column if not exists category_id text;
+alter table public.leaderboard add column if not exists test_info text not null default '';
+update public.leaderboard set category_id = category where category_id is null;
+update public.leaderboard set username = player_name where username is null;
 
 create index if not exists leaderboard_category_score_idx
   on public.leaderboard (category, score desc);
 create index if not exists leaderboard_week_category_score_idx
   on public.leaderboard (week_key, category, score desc);
+create unique index if not exists leaderboard_player_category_week_uidx
+  on public.leaderboard (player_id, category_id, week_key);
 
 create table if not exists public.rooms (
   code text primary key check (code ~ '^[0-9]{4}$'),
@@ -204,6 +216,9 @@ create policy "leaderboard is readable by players" on public.leaderboard
 drop policy if exists "players can submit leaderboard scores" on public.leaderboard;
 create policy "players can submit leaderboard scores" on public.leaderboard
   for insert to anon, authenticated with check (true);
+drop policy if exists "players can update leaderboard profiles" on public.leaderboard;
+create policy "players can update leaderboard profiles" on public.leaderboard
+  for update to anon, authenticated using (true) with check (true);
 
 drop policy if exists "rooms are readable by players" on public.rooms;
 create policy "rooms are readable by players" on public.rooms
