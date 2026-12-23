@@ -1,7 +1,6 @@
 import { scenarios, kirmiziCizgiCards, kimDahaCokCards, aileMeclisiCards, aileKimDahaCokCards, grupKimDahaCokCards } from '../data/mockData'
 import { supabase } from './supabaseClient'
 
-const demoRooms = new Map()
 const makeCode = () => String(Math.floor(1000 + Math.random() * 9000))
 const cardPools = { ok: scenarios, kirmizi: kirmiziCizgiCards, kim: kimDahaCokCards, aile_meclisi: aileMeclisiCards, aile_kim_daha_cok: aileKimDahaCokCards, grup_kim_daha_cok: grupKimDahaCokCards }
 const groupModes = new Set(['aile_meclisi', 'aile_kim_daha_cok', 'grup_kim_daha_cok'])
@@ -44,7 +43,6 @@ const normalizeRoom = (row) => {
   round: row.round ?? 1,
   p1_rematch: row.p1_rematch === true,
   p2_rematch: row.p2_rematch === true,
-  demo: false,
   }
 }
 
@@ -113,7 +111,6 @@ export async function requestRoomRematch(code, playerId) {
   const field = playerId === 'guest' ? 'p2_rematch' : 'p1_rematch'
   const room = currentRoom
   if (!room) throw new Error('Oda bulunamadı.')
-  if (room.demo) return { ...room, [field]: true }
   const { data, error } = await supabase.from('rooms').update({ [field]: true }).eq('code', String(code)).select('*').single()
   if (error) throw error
   const updated = normalizeRoom(data)
@@ -127,20 +124,15 @@ export async function replayRoom(code, expectedRound) {
   if (!currentRoom) throw new Error('Oda bulunamadı.')
   if (expectedRound !== undefined && currentRoom.round !== expectedRound) return currentRoom
   const multiplayer = groupModes.has(currentRoom.game_mode || currentRoom.mode)
-  if (!currentRoom.demo && multiplayer && !currentRoom.participants.every((player) => player.rematch)) return currentRoom
-  if (!currentRoom.demo && !multiplayer && (!currentRoom.p1_rematch || !currentRoom.p2_rematch)) return currentRoom
+  if (multiplayer && !currentRoom.participants.every((player) => player.rematch)) return currentRoom
+  if (!multiplayer && (!currentRoom.p1_rematch || !currentRoom.p2_rematch)) return currentRoom
   const round = (currentRoom.round || 1) + 1
-  if (multiplayer && !currentRoom.demo) {
+  if (multiplayer) {
     const { data, error } = await supabase.rpc('start_group_room_rematch', {
       p_code: String(code), p_round: currentRoom.round, p_question_ids: cardIds(cards, currentRoom.game_mode || currentRoom.mode),
     })
     if (error) throw error
     return normalizeRoom(data)
-  }
-  if (currentRoom.demo) {
-    const updated = { ...currentRoom, question_ids: cardIds(cards, currentRoom.mode || 'ok'), host_answers: [], guest_answers: [], p1_rematch: false, p2_rematch: false, current_card: 0, cards, round, status: 'playing' }
-    demoRooms.set(String(code), updated)
-    return updated
   }
   const { data, error } = await supabase.from('rooms').update({
     question_ids: cardIds(cards, currentRoom.mode || 'ok'), host_answers: [], guest_answers: [], current_card: 0,
@@ -150,22 +142,10 @@ export async function replayRoom(code, expectedRound) {
   return data ? normalizeRoom(data) : (await getRoom(code)) || currentRoom
 }
 
-export function startDemoRoom(mode = 'ok') {
-  const code = makeCode()
-  const cards = shuffledModeCards(mode)
-  const room = {
-    code, host_name: 'Sen', guest_name: 'Arkadaşın', hostName: 'Sen', guestName: 'Arkadaşın',
-    players: [{ id: 'host', name: 'Sen', answers: [] }, { id: 'guest', name: 'Arkadaşın', answers: [] }],
-    host_answers: [], guest_answers: [], cards, question_ids: cardIds(cards, mode), mode, current_card: 0, status: 'playing', demo: true,
-  }
-  demoRooms.set(code, room)
-  return { ...room, playerId: 'host' }
-}
-
 export async function submitAnswer(code, playerId, answer, step) {
   const room = await getRoom(code)
   if (!room) throw new Error('Oda bulunamadı.')
-  if (groupModes.has(room.game_mode || room.mode) && !room.demo) {
+  if (groupModes.has(room.game_mode || room.mode)) {
     const { data, error } = await supabase.rpc('submit_group_room_answer', {
       p_code: String(code), p_player_id: playerId, p_answer: answer, p_index: step, p_round: room.round,
     })
@@ -180,12 +160,6 @@ export async function submitAnswer(code, playerId, answer, step) {
   const answers = [...(room[field] || [])]
   if (answers.length > questionIndex) return room
   answers.push(answer)
-  if (room.demo) {
-    const updated = { ...room, [field]: answers, players: room.players.map((player) => player.id === playerId ? { ...player, answers } : player) }
-    if (updated.host_answers.length >= totalCards && updated.guest_answers.length >= totalCards) updated.status = 'finished'
-    demoRooms.set(String(code), updated)
-    return updated
-  }
   const { data, error } = await supabase.from('rooms').update({ [field]: answers }).eq('code', String(code)).select('*').single()
   if (error) throw error
   let updatedRoom = normalizeRoom(data)
@@ -201,7 +175,6 @@ export async function submitAnswer(code, playerId, answer, step) {
 }
 
 export async function getRoom(code) {
-  if (demoRooms.has(String(code))) return demoRooms.get(String(code))
   const { data, error } = await supabase.from('rooms').select('*').eq('code', String(code)).maybeSingle()
   if (error) throw error
   return data ? normalizeRoom(data) : null
