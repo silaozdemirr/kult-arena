@@ -186,6 +186,66 @@ export const scenarios = [
   'Yolda yürürken herkesin duyacağı şekilde hoparlörle konuşmak.',
 ]
 
+export const aileMeclisiCards = [
+  'Bulaşık makinesini en iyi kim dizer?', 'Klima ya da kalorifer kavgasını kim başlatır?', 'Bayramda en çok harçlık kime gider?', 'Yemek soğumasın diye herkesi en çok kim çağırır?',
+  'Evde kaybolan eşyayı tek bakışta kim bulur?', 'Aile grubuna günaydın mesajını ilk kim atar?', 'Misafir gelince en telaşlı kim olur?', 'Pazar kahvaltısında son zeytini kim alır?',
+  'Uzaktan kumandayı en çok kim sahiplenir?', 'Marketten istenenden fazla şeyi kim alır?', 'Aile gezisinde yolu kim karıştırır?', 'Fotoğraf çekilirken herkesi kim hizaya dizer?',
+  '“Ben demiştim” cümlesini en çok kim kurar?', 'Evde en çok çay demleyen kimdir?', 'Tatilde bavula en gereksiz şeyi kim koyar?', 'Telefonu sessizde olduğu için aramaları kim kaçırır?',
+  'Evdeki bitkilerle en çok kim konuşur?', 'Aile sofrasında en komik anıyı kim anlatır?', 'İndirim görünce alışverişi kim büyütür?', 'Bayram ziyaretlerinin planını kim yapar?',
+  'Evde bir şey bozulunca tamir videosunu kim açar?', 'Dizi başlarken herkesi susturan kimdir?', 'Dolaptaki son dilim pastayı kim bitirir?', 'Aile içinde en hızlı barış ilan eden kimdir?',
+]
+
+export const aileKimDahaCokCards = [
+  'Kim daha çok geç kalır?', 'Kim daha çok eski fotoğraflara bakar?', 'Kim daha çok çay içer?', 'Kim daha çok “bir şey olmaz” der?',
+  'Kim daha çok aile grubuna yanlış mesaj atar?', 'Kim daha çok yemek tarifini göz kararı değiştirir?', 'Kim daha çok kumandayı koltuğun arasına düşürür?', 'Kim daha çok misafirlikte tabağını bitirir?',
+  'Kim daha çok bayramda herkesten önce uyanır?', 'Kim daha çok tatilde planı son dakika değiştirir?', 'Kim daha çok evde bir şey ararken herkese sorar?', 'Kim daha çok komşudan bir şey ödünç ister?',
+  'Kim daha çok “eve varınca ara” diye tembih eder?', 'Kim daha çok fotoğraf albümünü açıp hikâye anlatır?', 'Kim daha çok dolabı açıp ne yiyeceğini unutur?', 'Kim daha çok doğum gününü herkesten önce hatırlar?',
+  'Kim daha çok aile yemeğinde ikinci tabağı alır?', 'Kim daha çok alışveriş listesini evde unutur?', 'Kim daha çok telefonda yüksek sesle konuşur?', 'Kim daha çok herkese tatlı bir lakap takar?',
+  'Kim daha çok biten çayı fark edip yenisini koyar?', 'Kim daha çok “üşütme, üstüne bir şey al” der?', 'Kim daha çok evdeki küçük tamiratları üstlenir?', 'Kim daha çok ailece çekilen fotoğrafları saklar?',
+]
+
+export const grupKimDahaCokCards = [
+  'Kim buluşmaya bir saat geç gelir?', 'Kim grupta en çok eski sevgiliyi stalklar?', 'Kim tatilde en çok fotoğraf çeker?', 'Kim “çıkıyorum” yazıp hâlâ evdedir?',
+  'Kim grupta en çok sesli mesaj atar?', 'Kim plan yapıp son anda evde kalmak ister?', 'Kim hesabı paylaşırken hesap makinesi açar?', 'Kim yanlış sohbete ekran görüntüsü yollar?',
+  'Kim karaoke mikrofonunu bırakmaz?', 'Kim hafta sonu planını pazartesiden yapar?', 'Kim en çok “konum at” der?', 'Kim grupta en çok meme gönderir?',
+  'Kim tatil valizine üç çift fazla ayakkabı koyar?', 'Kim gece acıkınca herkesi siparişe ikna eder?', 'Kim oyunda kaybedince kuralları sorgular?', 'Kim bir mekânda eski tanıdığıyla karşılaşır?',
+  'Kim grupta en çok doğum günü hatırlar?', 'Kim film seçerken herkesi bekletir?', 'Kim şarkı sözlerini yüksek sesle yanlış söyler?', 'Kim en çok “bu son bölüm” deyip sabahlar?',
+  'Kim arkadaş grubunda sır saklamakta en başarılıdır?', 'Kim yolda gördüğü köpekle tanışmaya gider?', 'Kim indirim kodu bulup herkese yollar?', 'Kim buluşmada telefonu en son masaya bırakır?',
+]
+
+export const dailyQuestions = [
+  q('Bir arkadaş “5 dakikaya hazırım” dediyse gerçek süre kaç dakikadır?', 'En az 20 dakika', ['Tam 5 dakika', 'Bir buçuk saat', 'Takvim yılı']),
+  q('Grupta “konum at” mesajının en olası devamı nedir?', 'Herkes farklı bir konum atar', ['Buluşma iptal olur', 'Harita kendi kendine yürür', 'Kimse telefonu bulamaz']),
+  q('Dolabı açıp ne aradığını unutmanın adı nedir?', 'Mutfak kısa devresi', ['Buzdolabı diplomasisi', 'Kapak hafızası', 'Gece vardiyası']),
+  q('Bir bölüm daha deyip sabahı görmek hangi moddur?', 'Binge izleme', ['Fragman diyeti', 'Kumanda yogası', 'Altyazı uykusu']),
+  q('Arkadaşın tabağından “bir lokma” alıp yarısını yemek ne demektir?', 'Lokma tanımını esnetmek', ['Paylaşım ekonomisi', 'Sessiz anlaşma', 'Menü güncellemesi']),
+  q('Bir memeyi açıklamak gerekiyorsa genelde ne kaybolmuştur?', 'Bağlam', ['Wi-Fi şifresi', 'Telefon kılıfı', 'Altyazı rengi']),
+  q('Yanlış kişiye “sana anlatacağım” mesajı atınca en iyi plan nedir?', 'Telefonu bırakıp sakin kalmak', ['Mesajı daha da uzatmak', 'Sohbeti aile grubuna taşımak', 'Uçak modunda açıklama yapmak']),
+  q('Buluşma fotoğrafında herkes iyi çıkana kadar kaç çekim gerekir?', 'Cevabı olmayan kadar çok', ['Kesinlikle bir', 'Tam iki', 'Sadece video']),
+  q('“Yoldayım” mesajı çoğu zaman hangi aşamayı anlatır?', 'Hazırlıkların yeni başladığını', ['Varış noktasına ulaşıldığını', 'Telefonun şarj olduğunu', 'Buluşmanın ertelendiğini']),
+  q('Bir şarkı keşfette viral olunca ilk ne olur?', 'Herkes nakaratı biliyormuş gibi söyler', ['Sözler otomatik silinir', 'Kulaklıklar emekli olur', 'Liste alfabetik kapanır']),
+  q('Evden çıkarken anahtarı bulamamanın en olası nedeni nedir?', 'Anahtarın elde olması', ['Kapının kaybolması', 'Binanın taşınması', 'Takvimin şaşması']),
+  q('Aile grubundaki sabah manzaralı günaydın görseli genellikle kaçta gelir?', 'Herkes uyanmadan önce', ['Tam öğle arasında', 'Yalnızca cuma gecesi', 'Yeni yılın ertesi günü']),
+  q('“Son bir video” diye başlayan kaydırma ne zaman biter?', 'Telefon şarja takılınca', ['İlk videoda', 'Tam 30 saniyede', 'Saat başında otomatik']),
+  q('Misafir gelmeden önce evin en hızlı toparlanan bölümü hangisidir?', 'Kapının görünen tarafı', ['Çatı arası', 'Apartman otoparkı', 'Buzdolabının arkası']),
+  q('Bir grup planında herkes “bana uyar” diyorsa ne eksiktir?', 'Karar verecek biri', ['Bir anket daha', 'Yeni bir grup adı', 'Daha fazla emoji']),
+  q('Eski mesajları gece tekrar okumak hangi duyguyla başlar?', 'Merak', ['Muhasebe', 'Spor heyecanı', 'Hava durumu']),
+  q('“Hesap gelsin” denince masada bir anda ne olur?', 'Herkes telefonuna bakar', ['Masa döner', 'Menü kapanır', 'Garson görünmez olur']),
+  q('Bir arkadaş spoiler vermemek için ne yapmalı?', 'Önce karşısındakine izleyip izlemediğini sormalı', ['Finali mimikle anlatmalı', 'Sadece baş harfleri söylemeli', 'Bölümü telefonda açmalı']),
+  q('Tatile çıkmadan önce en çok ne unutulur?', 'Evden çıkarken alınan son eşya', ['Pasaport kapağı', 'Havaalanı', 'Tatil fikri']),
+  q('Akşam yemeği fotoğrafı çekilirken yemek ne yapar?', 'Soğur', ['Kendini çeker', 'Masadan kaçar', 'Menüye geri döner']),
+  q('Bir sesli mesaj 2x hızda dinlenince ne olur?', 'Duygular da hızlandırılmış gibi gelir', ['Mesaj kısalır ama konu uzar', 'Telefon şarkı söyler', 'Konuşan kişi yavaşlar']),
+  q('Kayıp kumandayı bulmanın klasik yöntemi nedir?', 'Oturduğun yerin altına bakmak', ['Televizyona mesaj atmak', 'Yeni koltuk almak', 'Kanalları sesle çevirmek']),
+  q('Arkadaş grubu sessizleştiyse en iyi canlandırıcı nedir?', 'Bağlamsız komik bir görsel', ['Uzun toplantı daveti', 'Üç sayfalık açıklama', 'Sessizliği yazıyla tarif etmek']),
+  q('İndirimde alınan ama kullanılmayan şey neyin kanıtıdır?', '“Lazım olur” inancının gücünün', ['Dolabın küçük olduğunun', 'Mağazanın kapandığının', 'Etiketlerin konuştuğunun']),
+  q('Biri “ben yolu biliyorum” dedikten sonra ne yapılmalı?', 'Haritayı yine de açık tutmalı', ['Pusulayı eve bırakmalı', 'Gözleri kapatmalı', 'Buluşma yerini değiştirmeli']),
+  q('Bir dizide bölüm sonu müziği başlayınca izleyici ne der?', '“Dur, sonraki bölümü açma”', ['“Jeneriği baştan al”', '“Kumandayı sakla”', '“Hava nasıl?”']),
+  q('Telefonu ararken elinde tuttuğunu fark edince ne yapılır?', 'Hiçbir şey olmamış gibi devam edilir', ['Telefonu çekmeceye koyup aramaya devam edilir', 'Telefonla polisi ararsın', 'Ekrana özür mesajı yazılır']),
+  q('Arkadaşın “bir şey anlatacağım ama kızma” dediyse ne beklenir?', 'Küçük bir kaos', ['Hava durumu raporu', 'Sessiz bir kedi', 'Market fişi']),
+  q('Bir planın tutması için grupta en kritik mesaj hangisidir?', '“Saat ve yer belli”', ['“Bir ara yapalım”', '“Bakarız”', '“Emoji atın”']),
+  q('Gece mutfağa sessizce gitmenin en zor kısmı nedir?', 'Cips paketinin sesi', ['Buzdolabının ışığı', 'Tabakların rengi', 'Saatin ilerlemesi']),
+]
+
 export const weeklyLeaders = [
   { name: 'Oyuncu A', score: 2840, rank: 'BARON' },
   { name: 'Oyuncu B', score: 2610, rank: 'KONSEY ÜYESİ' },

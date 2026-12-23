@@ -1,12 +1,14 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock3, Copy, Crown, Flame, Gamepad2, Heart, Medal, Music2, Plus, Share2, Shield, Sparkles, Swords, Trophy, Users, Volume2, VolumeX, X, Zap } from 'lucide-react'
-import { categories, questions } from './data/mockData'
-import { createRoom, getRoom, joinRoom, replayRoom, requestRoomRematch, startDemoRoom, submitAnswer, subscribeToRoom } from './services/roomService'
+import { categories, questions, dailyQuestions } from './data/mockData'
+import { createRoom, getRoom, joinRoom, replayRoom, requestRoomRematch, startDemoRoom, startGroupRoom, submitAnswer, subscribeToRoom } from './services/roomService'
 import { getTopLeaderboardScores, saveLeaderboardScore } from './services/leaderboardService'
 import { playSoundEffect } from './services/soundService'
 import './App.css'
 
 const money = (value) => new Intl.NumberFormat('tr-TR').format(value)
+const groupModes = new Set(['aile_meclisi', 'aile_kim_daha_cok', 'grup_kim_daha_cok'])
+const localDateKey = (date = new Date()) => date.toLocaleDateString('sv-SE')
 
 const rankTiers = {
   kv: ['BARON', 'KONSEY ÜYESİ', 'ÇIRAK / MEMATİ’NİN YANINDA', 'YENİ BAŞLAYAN'],
@@ -102,6 +104,30 @@ function RoomResultPanel({ room, result, totalCards, onReplay, onHome }) {
   </div>
 }
 
+function GroupRoomResultPanel({ room, onReplay, onHome }) {
+  const players = room.participants || []
+  const results = room.cards.map((question, index) => {
+    const votes = new Map()
+    players.forEach((player) => { const vote = player.answers?.[index]; if (vote !== undefined) votes.set(vote, (votes.get(vote) || 0) + 1) })
+    const high = Math.max(0, ...votes.values())
+    return { question, index, high, winners: players.filter((player) => votes.get(player.id) === high && high > 0) }
+  })
+  const pairs = players.flatMap((player, i) => players.slice(i + 1).map((other) => ({ player, other, score: player.answers?.filter((value, j) => value === other.answers?.[j]).length || 0 }))).sort((a, b) => b.score - a.score)
+  const own = players.find((player) => player.id === room.playerId)
+  return <div className="page-content room-result-page"><button className="back-link" onClick={onHome}><ArrowLeft size={16} /> ANA EKRAN</button><div className="compatibility"><span className="compat-ring"><Users size={25} /><b>{players.length}<small> kişi</small></b></span><span className="eyebrow pink-eyebrow">MASA SONUCU</span><h1>Meclis dağıldı,<br />kararlar belli.</h1></div><section className="answer-comparison"><div className="comparison-heading"><span className="eyebrow">EN ÇOK BENZER CEVAP VERENLER</span><h2>{pairs[0] ? `${pairs[0].player.name} & ${pairs[0].other.name}` : 'Eşleşme yok'}</h2></div><p className="group-similarity">{pairs[0] ? `${pairs[0].score} ortak seçim` : ''}</p></section><section className="answer-comparison"><div className="comparison-heading"><span className="eyebrow">KİM EN ÇOK OY ALDI?</span><h2>Soru soru meclis kararı</h2></div>{results.map(({ question, index, winners, high }) => <article className="comparison-row comparison-match" key={`${question}-${index}`}><div className="comparison-question"><span>{String(index + 1).padStart(2, '0')}</span><p>{question}</p></div><div className="group-winner">{winners.map((player) => player.name).join(', ')} · {high} oy</div></article>)}</section><p className="vote-note">{own?.rematch ? 'Diğer oyuncuların rövanş onayı bekleniyor...' : 'Yeni tur için herkesin rövanş onayı gerekiyor.'}</p><button className="primary-button" onClick={onReplay} disabled={own?.rematch}><Gamepad2 size={17} /> {own?.rematch ? 'ONAYIN BEKLENİYOR' : 'YENİDEN OYNA'} <ArrowRight size={16} /></button><button className="secondary-button" onClick={onHome}>ANA EKRANA DÖN</button></div>
+}
+
+function RoomVotingChoices({ room, answer, disabled, onAnswer }) {
+  if (groupModes.has(room.game_mode || room.mode)) return <div className="group-vote-grid">{room.participants.map((player) => <button key={player.id} className={`vote-button group-vote ${answer === player.id ? 'selected' : ''}`} onClick={() => onAnswer(player.id)} disabled={disabled}><span><Heart size={20} /></span><strong>{player.name}</strong><small>OY VER</small></button>)}</div>
+  return <div className="voting-row"><button className={`vote-button vote-ok ${answer === true ? 'selected' : ''}`} onClick={() => onAnswer(true)} disabled={disabled}><span><Check size={28} /></span><strong>{room.mode === 'kim' ? 'BEN' : room.mode === 'kirmizi' ? 'KABUL EDEMEM' : 'OK'}</strong><small>{room.mode === 'kim' ? 'BENİ SEÇ' : room.mode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'GEÇER'}</small></button><button className={`vote-button vote-nok ${answer === false ? 'selected' : ''}`} onClick={() => onAnswer(false)} disabled={disabled}><span><X size={28} /></span><strong>{room.mode === 'kim' ? 'SEN' : room.mode === 'kirmizi' ? 'OLABİLİR' : 'NOK'}</strong><small>{room.mode === 'kim' ? 'SENİ SEÇ' : room.mode === 'kirmizi' ? 'SORUN DEĞİL' : 'RED FLAG'}</small></button></div>
+}
+
+function GroupLobby({ room, onStart }) {
+  const players = room.participants || []
+  const host = players[0]?.id === room.playerId
+  return <div className="group-lobby"><div className="waiting-orbit"><Users size={30} /></div><span className="eyebrow">ODA HAZIR</span><h1>{players.length} / {room.max_players} Oyuncu</h1><p>Oda kodunu arkadaşlarınla paylaş. En az iki kişi olunca başlayabilirsiniz.</p><div className="waiting-code">{room.code}</div><div className="lobby-player-list">{players.map((player, index) => <span className="lobby-player" key={player.id}><b>{String(index + 1).padStart(2, '0')}</b>{player.name}{index === 0 ? ' · Oda kurucusu' : ''}</span>)}</div>{host ? <button className="primary-button" disabled={players.length < 2} onClick={onStart}>OYUNU BAŞLAT <ArrowRight size={16} /></button> : <p className="vote-note">Oda kurucusunun başlatması bekleniyor...</p>}</div>
+}
+
 function App() {
   const [screen, setScreen] = useState('home')
   const [category, setCategory] = useState(null)
@@ -117,6 +143,9 @@ function App() {
   const [myAnswers, setMyAnswers] = useState([])
   const [isRevealing, setIsRevealing] = useState(false)
   const [selectedRoomMode, setSelectedRoomMode] = useState(null)
+  const [streakCount, setStreakCount] = useState(() => Number(localStorage.getItem('kult_streak_count') || 0))
+  const [dailySolved, setDailySolved] = useState(() => localStorage.getItem('kult_last_daily_date') === localDateKey())
+  const [dailyAnswer, setDailyAnswer] = useState(null)
   const [totalScore, setTotalScore] = useState(() => Number(localStorage.getItem('kult-score') || 12840))
   const [copied, setCopied] = useState(false)
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('kult-sound-enabled') !== 'false')
@@ -138,25 +167,35 @@ function App() {
     ? getRankForAccuracy(category.id, Math.round(correctAnswers / Math.max(currentQuestions.length, 1) * 100))
     : ''
   const roomCode = room?.code
+  const isGroupRoom = Boolean(room && groupModes.has(room.game_mode || room.mode))
+  const roomParticipants = room?.participants ?? []
   const hostAnswers = useMemo(() => room?.host_answers ?? [], [room?.host_answers])
   const guestAnswers = useMemo(() => room?.guest_answers ?? [], [room?.guest_answers])
   const roomStep = currentIndex
   const roomCard = room?.cards[roomStep]
   const totalCards = room?.cards.length ?? 0
-  const roomComplete = totalCards > 0 && currentIndex >= totalCards && hostAnswers.length >= totalCards && guestAnswers.length >= totalCards
+  const roomComplete = totalCards > 0 && currentIndex >= totalCards && (isGroupRoom ? roomParticipants.length >= 2 && roomParticipants.every((player) => (player.answers || []).length >= totalCards) : hostAnswers.length >= totalCards && guestAnswers.length >= totalCards)
   const roomGuestName = room?.guest_name ?? room?.guestName
-  const roomWaiting = !roomGuestName && room?.status === 'waiting'
+  const roomWaiting = isGroupRoom ? room?.status === 'waiting' : !roomGuestName && room?.status === 'waiting'
   const calculatedRoomResult = useMemo(() => {
     if (hostAnswers.length < totalCards || guestAnswers.length < totalCards) return null
     const matches = hostAnswers.slice(0, totalCards).map((item, index) => item === guestAnswers[index])
     return { percent: Math.round(matches.filter(Boolean).length / totalCards * 100), diverged: matches.findIndex((match) => !match) }
   }, [hostAnswers, guestAnswers, totalCards])
   const activeRoomResult = roomResult ?? calculatedRoomResult
-  const ownAnswers = room?.playerId === 'guest' ? guestAnswers : hostAnswers
+  const ownAnswers = isGroupRoom ? (roomParticipants.find((player) => player.id === room?.playerId)?.answers || []) : room?.playerId === 'guest' ? guestAnswers : hostAnswers
   const opponentAnswers = room?.playerId === 'guest' ? hostAnswers : guestAnswers
   const hasAnsweredRoomCard = myAnswers.length > roomStep
-  const hasOpponentAnsweredRoomCard = opponentAnswers.length > roomStep
+  const answeredPlayers = isGroupRoom ? roomParticipants.filter((player) => (player.answers || []).length > roomStep).length : Number(hostAnswers.length > roomStep) + Number(guestAnswers.length > roomStep)
+  const hasOpponentAnsweredRoomCard = isGroupRoom ? answeredPlayers >= roomParticipants.length : opponentAnswers.length > roomStep
   const ownRoomAnswer = myAnswers[roomStep]
+  const dailyDate = localDateKey()
+  const dailyQuestion = dailyQuestions[Math.floor(new Date(`${dailyDate}T00:00:00`).getTime() / 86400000) % dailyQuestions.length]
+  const groupVoteCounts = new Map()
+  if (isGroupRoom) roomParticipants.forEach((player) => { const vote = player.answers?.[roomStep]; if (vote !== undefined) groupVoteCounts.set(vote, (groupVoteCounts.get(vote) || 0) + 1) })
+  const groupVoteHigh = Math.max(0, ...groupVoteCounts.values())
+  const groupVoteLeader = roomParticipants.filter((player) => groupVoteCounts.get(player.id) === groupVoteHigh && groupVoteHigh > 0).map((player) => player.name).join(', ')
+  const roomVoteStatus = isRevealing ? isGroupRoom ? `${groupVoteLeader} ${groupVoteHigh} oy aldı!` : (hostAnswers[currentIndex] === guestAnswers[currentIndex] ? 'İkinizin Cevabı! Aynı Fikirdesiniz!' : 'İkinizin Cevabı! Zıt Düşündünüz!') : isGroupRoom ? `${answeredPlayers} / ${roomParticipants.length} kişi cevapladı...` : hasAnsweredRoomCard && !hasOpponentAnsweredRoomCard ? 'Rakibin cevabı bekleniyor...' : 'İçinden geldiği gibi cevapla.'
 
   const nextQuestion = useCallback(async () => {
     if (questionIndex >= currentQuestions.length - 1) {
@@ -280,10 +319,11 @@ function App() {
 
   useEffect(() => {
     if (screen !== 'room-play' || !roomCode || !totalCards || isRevealing) return undefined
-    if (hostAnswers.length <= currentIndex || guestAnswers.length <= currentIndex) return undefined
+    const everyoneAnswered = isGroupRoom ? roomParticipants.length >= 2 && roomParticipants.every((player) => (player.answers || []).length > currentIndex) : hostAnswers.length > currentIndex && guestAnswers.length > currentIndex
+    if (!everyoneAnswered) return undefined
     setIsRevealing(true)
     return undefined
-  }, [screen, roomCode, totalCards, currentIndex, hostAnswers.length, guestAnswers.length, isRevealing])
+  }, [screen, roomCode, totalCards, currentIndex, hostAnswers.length, guestAnswers.length, roomParticipants, isGroupRoom, isRevealing])
 
   useEffect(() => {
     if (screen !== 'room-play' || !roomCode || !isRevealing) return undefined
@@ -296,9 +336,9 @@ function App() {
         return
       }
       setCurrentIndex((previous) => previous + 1)
-    }, 1200)
+    }, isGroupRoom ? 1500 : 1200)
     return () => window.clearTimeout(timer)
-  }, [screen, roomCode, totalCards, currentIndex, isRevealing, calculatedRoomResult])
+  }, [screen, roomCode, totalCards, currentIndex, isRevealing, calculatedRoomResult, isGroupRoom])
 
   useEffect(() => {
     if (screen !== 'leaderboard') return undefined
@@ -325,6 +365,7 @@ function App() {
   const startRoom = (nextRoom) => { roomAdvancing.current = false; roomRound.current = nextRoom.round ?? 1; setCurrentIndex(0); setMyAnswers([]); setIsRevealing(false); setRoom(nextRoom); setRoomResult(null); setRoomNotice(!nextRoom.guest_name && !nextRoom.guestName && nextRoom.status === 'waiting' ? 'Arkadaşın katılınca oyun başlayacak…' : 'İkinci oyuncu bağlandı. Oyun başladı!'); setScreen('room-play') }
   const createOnlineRoom = async () => { try { startRoom(await createRoom(displayName, selectedRoomMode || 'ok')) } catch (error) { window.alert(error.message) } }
   const openRoom = async () => { try { startRoom(await joinRoom(roomInput, displayName)) } catch (error) { window.alert(error.message) } }
+  const launchGroupRoom = async () => { try { const updated = await startGroupRoom(room.code, room.playerId); setRoom((current) => ({ ...updated, playerId: current.playerId })) } catch (error) { window.alert(error.message) } }
   const saveProfile = (event) => {
     event.preventDefault()
     const name = profileDraft.trim().slice(0, 24)
@@ -355,6 +396,20 @@ function App() {
       window.alert(error.message)
     }
   }
+  const answerDailyQuestion = (index) => {
+    if (dailySolved) return
+    const today = localDateKey()
+    const yesterday = new Date()
+    yesterday.setDate(yesterday.getDate() - 1)
+    const lastDate = localStorage.getItem('kult_last_daily_date')
+    const nextStreak = lastDate === localDateKey(yesterday) ? streakCount + 1 : 1
+    localStorage.setItem('kult_last_daily_date', today)
+    localStorage.setItem('kult_streak_count', String(nextStreak))
+    setDailyAnswer(index)
+    setDailySolved(true)
+    setStreakCount(nextStreak)
+    playSoundEffect('guncel_viral', 'success', soundEnabled)
+  }
   const replayRoomNow = async () => {
     try {
       const updated = room.demo ? await replayRoom(room.code) : await requestRoomRematch(room.code, room.playerId)
@@ -378,11 +433,12 @@ function App() {
   return <main className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => setScreen('home')} aria-label="Ana sayfa"><span className="brand-mark"><Swords size={19} /></span><span>KÜLT<span className="brand-accent">ARENA</span></span></button>
-      <div className="header-stats"><span className="stat-chip"><Flame size={15} fill="currentColor" /> 7 gün</span><span className="stat-chip score-chip"><Zap size={15} fill="currentColor" /> {money(totalScore)}</span><button className={`sound-toggle ${soundEnabled ? 'sound-on' : 'sound-off'}`} onClick={toggleSound} aria-label={soundEnabled ? 'Ses açık. Sesi kapat' : 'Ses kapalı. Sesi aç'} aria-pressed={soundEnabled} title={soundEnabled ? 'Ses açık' : 'Ses kapalı'}>{soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}</button></div>
+      <div className="header-stats"><span className="stat-chip"><Flame size={15} fill="currentColor" /> {streakCount} gün</span><span className="stat-chip score-chip"><Zap size={15} fill="currentColor" /> {money(totalScore)}</span><button className={`sound-toggle ${soundEnabled ? 'sound-on' : 'sound-off'}`} onClick={toggleSound} aria-label={soundEnabled ? 'Ses açık. Sesi kapat' : 'Ses kapalı. Sesi aç'} aria-pressed={soundEnabled} title={soundEnabled ? 'Ses açık' : 'Ses kapalı'}>{soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}</button></div>
     </header>
 
     {screen === 'home' && <div className="page-content home-content">
       <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> ARENAYA HOŞ GELDİN</div><h1>Bugün ne<br />oynayacaksın?</h1></div><div className="profile-orb"><Crown size={24} /><span>7</span></div></div>
+      <button className="daily-card" onClick={() => setScreen('daily')}><span className="daily-icon"><Flame size={18} /></span><span className="daily-copy"><small>GÜNÜN SORUSU · {streakCount} GÜNLÜK SERİ</small><strong>{dailySolved ? 'Bugünkü seri tamamlandı!' : 'Günün Raconu'}</strong><span>{dailySolved ? 'Yarın yeni soru burada.' : dailyQuestion.q}</span></span><ChevronRight size={18} /></button>
       <section className="featured-card league-feature" onClick={() => setScreen('league')} role="button" tabIndex={0}>
         <div className="card-glow" /><div className="feature-top"><span className="feature-kicker"><Shield size={14} /> TEK KİŞİLİK MOD</span><span className="round-icon"><ArrowRight size={17} /></span></div>
         <div className="feature-illustration"><div className="crest crest-back"><Crown /></div><div className="crest crest-front"><Trophy /></div><Sparkles className="spark spark-one" size={17} /><Sparkles className="spark spark-two" size={12} /></div>
@@ -398,6 +454,8 @@ function App() {
       <button className="home-bottom profile-home-card" onClick={() => { setProfileDraft(profileName); setScreen('profile') }}><div><span className="bottom-icon"><Medal size={17} /></span><div><strong>{displayName}</strong><small>{profileName ? 'Profilin hazır' : 'İsmini profilinden ekleyebilirsin'}</small></div></div><ChevronRight size={17} className="home-profile-chevron" /></button>
     </div>}
 
+    {screen === 'daily' && <div className={`page-content daily-page ${dailySolved ? 'daily-complete' : ''}`}><button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ANA EKRAN</button><div className="section-heading"><span className="eyebrow pink-eyebrow"><Flame size={14} /> GÜNÜN SORUSU</span><h1>Günün<br />raconu.</h1><p>Her gün yeni bir soru, her cevapla seri uzar.</p></div><div className="daily-question-card"><span className="question-label">BUGÜNÜN SORUSU</span><h2>{dailyQuestion.q}</h2><span className="daily-streak-badge"><Flame size={15} /> {streakCount} GÜNLÜK SERİ</span></div><div className="answer-list">{dailyQuestion.options.map((option, index) => <button key={option} className={`answer-option ${dailySolved && index === dailyQuestion.answer ? 'is-correct' : ''} ${dailyAnswer === index && index !== dailyQuestion.answer ? 'is-wrong' : ''}`} disabled={dailySolved} onClick={() => answerDailyQuestion(index)}><span className="answer-letter">{String.fromCharCode(65 + index)}</span><span>{option}</span>{dailySolved && index === dailyQuestion.answer && <Check size={18} />}</button>)}</div><p className="daily-feedback">{dailySolved ? `Bugünkü seri tamamlandı! Şu an ${streakCount} günlük seridesin. Yarın yeni soru burada.` : 'Cevabını seç, bugünün serisini tamamla.'}</p></div>}
+
     {screen === 'league' && <div className="page-content">
       <button className="back-link" onClick={() => setScreen('home')}><ArrowLeft size={16} /> ANA EKRAN</button><div className="section-heading"><span className="eyebrow">KONSEY &amp; FANDOM LİGLERİ</span><h1>Hangi evrende<br />söz sahibi olacaksın?</h1><p>Kategorideki tüm soruları cevapla. Hızlı ol, daha fazla puan kazan.</p></div>
       <div className="category-list">{categories.map((item, index) => <button className={`category-card category-${item.color}`} key={item.id} onClick={() => beginCategory(item)} style={{ '--category-bg': item.gradient }}><span className="category-symbol">{item.icon}</span><span className="category-info"><strong>{item.name}</strong><small>{item.subtitle}</small></span><span className="category-rank">{item.rank}</span><ChevronRight size={17} className="category-chevron" /><span className="category-index">0{index + 1}</span></button>)}</div>
@@ -410,7 +468,7 @@ function App() {
       <div className={`timer-ring ${seconds <= 3 ? 'timer-danger' : ''}`}><Clock3 size={16} /><strong>00:{String(seconds).padStart(2, '0')}</strong></div>
       <div className="question-card"><span className="question-label">BİLGİNİ KONUŞTUR</span><h2>{currentQuestion.q}</h2><span className="question-motif">{category.icon}</span></div>
       <div className="answer-list">{currentQuestion.options.map((option, index) => <button key={option} className={`answer-option ${answer !== null && index === currentQuestion.answer ? 'is-correct' : ''} ${answer === index && index !== currentQuestion.answer ? 'is-wrong' : ''}`} disabled={answer !== null} onClick={() => chooseAnswer(index)}><span className="answer-letter">{String.fromCharCode(65 + index)}</span><span>{option}</span>{answer !== null && index === currentQuestion.answer && <Check size={18} />}{answer === index && index !== currentQuestion.answer && <X size={18} />}</button>)}</div>
-      <div className="quiz-footer"><span><Zap size={15} /> DOĞRU CEVAP +{100 + seconds * 10} PUAN</span><span>{answer !== null ? (answer === currentQuestion.answer ? 'HARİKA! ✨' : 'SIRADAKİ SORU') : 'HIZLI CEVAPLA, BONUSU KAP'}</span></div>
+      <div className="quiz-footer"><span><Zap size={15} /> DOĞRU CEVAP +{100 + seconds * 10} PUAN</span><span>{answer !== null ? (answer === currentQuestion.answer ? 'HARİKA! ?' : 'SIRADAKİ SORU') : 'HIZLI CEVAPLA, BONUSU KAP'}</span></div>
     </div>}
 
     {screen === 'league-result' && <div className="page-content result-page"><div className="result-emblem"><Trophy size={35} /></div><span className="eyebrow">TUR TAMAMLANDI</span><h1>Konseydeki<br />yerin belli.</h1><div className="rank-card" style={{ '--rank-bg': category.gradient }}><span className="rank-card-label">KAZANDIĞIN UNVAN</span><div className="rank-icon">{category.icon}</div><strong>{earnedRank}</strong><small>{category.name} · %{Math.round(correctAnswers / currentQuestions.length * 100)} başarı</small><div className="rank-score"><span>{displayName.toUpperCase()} · TOPLAM PUAN</span><b>+{money(leagueScore)}</b></div></div>{!profileName && <p className="profile-reminder">Kayıtlı profil ismi yok; skorun “Misafir Oyuncu” adıyla kaydedildi. Profilinden bir isim ekleyebilirsin.</p>}<button className="primary-button copy-button" onClick={copyShare}><Share2 size={17} /> {copied ? 'KOPYALANDI!' : 'UNVANINI PAYLAŞ'} {copied ? <Check size={16} /> : <Copy size={15} />}</button><section className="leaderboard"><div className="leader-heading"><div><span className="eyebrow">{category.name.toUpperCase()}</span><h2>Liderlik Tablosu</h2></div><span className="week-chip">İLK 10</span></div>{leaderboardLoading ? <p className="leader-message">Skorlar yükleniyor…</p> : leaderboardError ? <p className="leader-message leader-error">{leaderboardError}</p> : leaders.length ? leaders.map((leader, index) => <div className="leader-row" key={leader.id}><span className={`leader-place place-${index + 1}`}>{index === 0 ? <Crown size={15} /> : String(index + 1).padStart(2, '0')}</span><span className="leader-name"><b>{leader.player_name}</b><small>{leader.title}</small></span><strong>{money(leader.score)} <small>PUAN</small></strong></div>) : <p className="leader-message">Bu kategoride henüz skor yok.</p>}</section><button className="secondary-button" onClick={() => setScreen('league')}>BAŞKA LİG SEÇ</button></div>}
@@ -421,14 +479,15 @@ function App() {
 
     {screen === 'room' && <div className="page-content room-setup">
       <button className="back-link" onClick={() => selectedRoomMode ? setSelectedRoomMode(null) : setScreen('home')}><ArrowLeft size={16} /> {selectedRoomMode ? 'MODLARA DÖN' : 'ANA EKRAN'}</button>
-      {!selectedRoomMode ? <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> İKİ KİŞİLİK MASA</span><h1>Hangi masaya<br />oturuyoruz?</h1><p>Bir mod seç, arkadaşını aynı odaya çağır.</p></div><div className="room-mode-grid">
-        {[['ok', 'OK mu, NOK mu?', 'Gündelik durumlara ortak karar verin'], ['kirmizi', 'Kırmızı Çizgi', 'İlişkide sınırlar nerede başlıyor?'], ['kim', 'Kim Daha Çok?', 'Birbirinizi ne kadar iyi tanıyorsunuz?']].map(([mode, title, description]) => <button key={mode} className="room-mode-card" onClick={() => setSelectedRoomMode(mode)}><span className="setup-icon"><Heart size={20} /></span><strong>{title}</strong><small>{description}</small><ChevronRight size={17} /></button>)}
-      </div></> : <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> {selectedRoomMode === 'ok' ? 'OK MU, NOK MU?' : selectedRoomMode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'KİM DAHA ÇOK?'}</span><h1>Masaya kimleri<br />çağırıyoruz?</h1><p>Bir oda kur veya arkadaşının kodunu gir.</p></div><div className="room-profile-note">Oyuncu adı: <strong>{displayName}</strong> <button onClick={() => setScreen('profile')}>Düzenle</button></div><button className="create-room-card" onClick={createOnlineRoom}><span className="setup-icon"><Plus size={22} /></span><span><strong>Oda Kur</strong><small>4 haneli kod oluştur, arkadaşını davet et</small></span><ChevronRight size={18} /></button><div className="join-label"><span /> YA DA KODUN VARSA <span /></div><div className="join-row"><input value={roomInput} onChange={(event) => setRoomInput(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="0000" aria-label="4 haneli oda kodu" /><button onClick={openRoom} disabled={roomInput.length !== 4}>KATIL <ArrowRight size={15} /></button></div><button className="demo-button" onClick={() => startRoom(startDemoRoom(selectedRoomMode))}><Sparkles size={16} /> DEMO MODU <span>İkinci oyuncuyu simüle et</span><ChevronRight size={16} /></button><div className="room-how"><span>01 <small>MASANI KUR</small></span><span className="how-line" /><span>02 <small>10 KART OYNA</small></span><span className="how-line" /><span>03 <small>SONUCU GÖR</small></span></div></>}
+      {!selectedRoomMode ? <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> MASA MODLARI</span><h1>Hangi masaya<br />oturuyoruz?</h1><p>İki kişilik veya kalabalık bir masa seç.</p></div><div className="room-mode-grid">
+        {[['ok', 'OK mu, NOK mu?', 'Gündelik durumlara ortak karar verin'], ['kirmizi', 'Kırmızı Çizgi', 'İlişkide sınırlar nerede başlıyor?'], ['kim', 'Kim Daha Çok?', 'Birbirinizi ne kadar iyi tanıyorsunuz?'], ['aile_meclisi', 'Aile Meclisi', 'Aileden herkes aynı masada'], ['aile_kim_daha_cok', 'Ailede Kim Daha Çok?', 'Aile üyeleri birbirine oy versin'], ['grup_kim_daha_cok', 'Arkadaş Grubu: Kim Daha Çok?', '10 kişiye kadar grup oylaması']].map(([mode, title, description]) => <button key={mode} className="room-mode-card" onClick={() => setSelectedRoomMode(mode)}><span className="setup-icon"><Heart size={20} /></span><strong>{title}</strong><small>{description}</small><ChevronRight size={17} /></button>)}
+      </div></> : <><div className="section-heading"><span className="eyebrow pink-eyebrow"><Heart size={13} /> {selectedRoomMode === 'ok' ? 'OK MU, NOK MU?' : selectedRoomMode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : selectedRoomMode === 'kim' ? 'KİM DAHA ÇOK?' : selectedRoomMode === 'aile_meclisi' ? 'AİLE MECLİSİ' : selectedRoomMode === 'aile_kim_daha_cok' ? 'AİLEDE KİM DAHA ÇOK?' : 'ARKADAŞ GRUBU'}</span><h1>Masaya kimleri<br />çağırıyoruz?</h1><p>Bir oda kur veya arkadaşının kodunu gir.</p></div><div className="room-profile-note">Oyuncu adı: <strong>{displayName}</strong> <button onClick={() => setScreen('profile')}>Düzenle</button></div><button className="create-room-card" onClick={createOnlineRoom}><span className="setup-icon"><Plus size={22} /></span><span><strong>Oda Kur</strong><small>4 haneli kod oluştur, arkadaşını davet et</small></span><ChevronRight size={18} /></button><div className="join-label"><span /> YA DA KODUN VARSA <span /></div><div className="join-row"><input value={roomInput} onChange={(event) => setRoomInput(event.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" placeholder="0000" aria-label="4 haneli oda kodu" /><button onClick={openRoom} disabled={roomInput.length !== 4}>KATIL <ArrowRight size={15} /></button></div>{!groupModes.has(selectedRoomMode) && <button className="demo-button" onClick={() => startRoom(startDemoRoom(selectedRoomMode))}><Sparkles size={16} /> DEMO MODU <span>İkinci oyuncuyu simüle et</span><ChevronRight size={16} /></button>}<div className="room-how"><span>01 <small>MASANI KUR</small></span><span className="how-line" /><span>02 <small>10 KART OYNA</small></span><span className="how-line" /><span>03 <small>SONUCU GÖR</small></span></div></>}
     </div>}
 
-    {screen === 'room-play' && room && !roomComplete && <div className="page-content room-game"><button className="back-link" onClick={() => setScreen('room')}><ArrowLeft size={16} /> MASADAN ÇIK</button><div className="room-code-pill"><span className="live-dot" /> ODA KODU <b>{room.code}</b><button onClick={() => navigator.clipboard?.writeText(room.code)} aria-label="Kodu kopyala"><Copy size={14} /></button></div>{roomWaiting ? <div className="waiting-room"><div className="waiting-orbit"><Users size={30} /></div><span className="eyebrow">ODA HAZIR</span><h1>Arkadaşın<br />bekleniyor…</h1><p>Kodu arkadaşıңа gönder. Katıldığı anda oyun iki ekranda da başlayacak.</p><div className="waiting-code">{room.code}</div><span className="waiting-hint"><span className="live-dot" /> {roomNotice}</span></div> : <><div className="room-progress"><span>KART {Math.min(currentIndex + 1, totalCards)} <i>/ {String(totalCards).padStart(2, '0')}</i></span><div className="progress-track"><span style={{ width: `${Math.min(currentIndex + 1, totalCards) / totalCards * 100}%` }} /></div><span><Users size={14} /> 2</span></div><div className="scenario-card"><span className="scenario-top"><Heart size={14} /> {room.mode === 'kim' ? 'KİM DAHA ÇOK?' : room.mode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'OK MU, NOK MU?'} <span>{String(Math.min(currentIndex + 1, totalCards)).padStart(2, '0')}</span></span><div className="scenario-decoration">“</div><h1>{roomCard}</h1><span className="scenario-caption">{room.mode === 'kim' ? 'BEN Mİ, SEN Mİ?' : room.mode === 'kirmizi' ? 'KABUL EDEMEM Mİ, OLABİLİR Mİ?' : 'OK MU, NOK MU?'}</span></div><div className="voting-row"><button className={`vote-button vote-ok ${ownRoomAnswer === true ? 'selected' : ''}`} onClick={() => answerRoom(true)} disabled={hasAnsweredRoomCard || isRevealing || currentIndex >= totalCards}><span><Check size={28} strokeWidth={3} /></span><strong>{room.mode === 'kim' ? 'BEN' : room.mode === 'kirmizi' ? 'KABUL EDEMEM' : 'OK'}</strong><small>{room.mode === 'kim' ? 'BENİ SEÇ' : room.mode === 'kirmizi' ? 'KIRMIZI ÇİZGİ' : 'GEÇER'}</small></button><button className={`vote-button vote-nok ${ownRoomAnswer === false ? 'selected' : ''}`} onClick={() => answerRoom(false)} disabled={hasAnsweredRoomCard || isRevealing || currentIndex >= totalCards}><span><X size={28} strokeWidth={3} /></span><strong>{room.mode === 'kim' ? 'SEN' : room.mode === 'kirmizi' ? 'OLABİLİR' : 'NOK'}</strong><small>{room.mode === 'kim' ? 'SENİ SEÇ' : room.mode === 'kirmizi' ? 'SORUN DEĞİL' : 'RED FLAG'}</small></button></div><p className="vote-note">{isRevealing ? (hostAnswers[currentIndex] === guestAnswers[currentIndex] ? 'İkinizin Cevabı! Aynı Fikirdesiniz!' : 'İkinizin Cevabı! Zıt Düşündünüz!') : hasAnsweredRoomCard && !hasOpponentAnsweredRoomCard ? 'Rakibin cevabı bekleniyor...' : 'İçinden geldiği gibi cevapla 👀'}</p></>}</div>}
+    {screen === 'room-play' && room && !roomComplete && <div className="page-content room-game"><button className="back-link" onClick={() => setScreen('room')}><ArrowLeft size={16} /> MASADAN ÇIK</button><div className="room-code-pill"><span className="live-dot" /> ODA KODU <b>{room.code}</b><button onClick={() => navigator.clipboard?.writeText(room.code)} aria-label="Kodu kopyala"><Copy size={14} /></button></div>{roomWaiting ? isGroupRoom ? <GroupLobby room={room} onStart={launchGroupRoom} /> : <div className="waiting-room"><div className="waiting-orbit"><Users size={30} /></div><span className="eyebrow">ODA HAZIR</span><h1>Arkadaşın<br />bekleniyor…</h1><p>Oda kodunu arkadaşına gönder. Katıldığı anda oyun iki ekranda da başlayacak.</p><div className="waiting-code">{room.code}</div><span className="waiting-hint"><span className="live-dot" /> {roomNotice}</span></div> : <><div className="room-progress"><span>KART {Math.min(currentIndex + 1, totalCards)} <i>/ {String(totalCards).padStart(2, '0')}</i></span><div className="progress-track"><span style={{ width: `${Math.min(currentIndex + 1, totalCards) / totalCards * 100}%` }} /></div><span><Users size={14} /> {isGroupRoom ? `${answeredPlayers} / ${roomParticipants.length}` : '2'}</span></div><div className="scenario-card"><span className="scenario-top"><Heart size={14} /> {roomModeTitle} <span>{String(Math.min(currentIndex + 1, totalCards)).padStart(2, '0')}</span></span><div className="scenario-decoration">“</div><h1>{roomCard}</h1><span className="scenario-caption">{room.mode === 'kim' ? 'BEN Mİ, SEN Mİ?' : room.mode === 'kirmizi' ? 'KABUL EDEMEM Mİ, OLABİLİR Mİ?' : isGroupRoom ? 'OY VERECEĞİN KİŞİYİ SEÇ' : 'OK MU, NOK MU?'}</span></div><RoomVotingChoices room={room} answer={ownRoomAnswer} disabled={hasAnsweredRoomCard || isRevealing || currentIndex >= totalCards} onAnswer={answerRoom} /><p className="vote-note">{roomVoteStatus}</p></>}</div>}
 
-    {(screen === 'room-result' || (screen === 'room-play' && roomComplete)) && activeRoomResult && <RoomResultPanel room={room} result={activeRoomResult} totalCards={totalCards} onReplay={replayRoomNow} onHome={() => setScreen('home')} />}
+    {screen === 'room-result' && room && isGroupRoom && <GroupRoomResultPanel room={room} onReplay={replayRoomNow} onHome={() => setScreen('home')} />}
+    {(screen === 'room-result' || (screen === 'room-play' && roomComplete)) && !isGroupRoom && activeRoomResult && <RoomResultPanel room={room} result={activeRoomResult} totalCards={totalCards} onReplay={replayRoomNow} onHome={() => setScreen('home')} />}
 
     <nav className="bottom-nav"><button className={['home', 'league', 'quiz', 'league-result'].includes(screen) ? 'nav-active' : ''} onClick={() => setScreen('home')}><Shield size={19} /><span>ARENA</span></button><button className={['room', 'room-play', 'room-result'].includes(screen) ? 'nav-active' : ''} onClick={() => setScreen('room')}><Heart size={19} /><span>MASA</span></button><button className={screen === 'leaderboard' ? 'nav-active' : ''} onClick={openLeaderboard}><Trophy size={19} /><span>SIRALAMA</span></button><button className={screen === 'profile' ? 'nav-active' : ''} onClick={() => { setProfileDraft(profileName); setScreen('profile') }}><Music2 size={19} /><span>PROFİL</span></button></nav>
     <div className="safe-space" />

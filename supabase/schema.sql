@@ -19,6 +19,9 @@ create table if not exists public.rooms (
   guest_name text,
   host_answers jsonb not null default '[]'::jsonb,
   guest_answers jsonb not null default '[]'::jsonb,
+  participants jsonb not null default '[]'::jsonb,
+  max_players integer not null default 2 constraint rooms_max_players_range_check check (max_players between 2 and 10),
+  game_mode text not null default 'ok',
   question_ids jsonb not null default '[]'::jsonb,
   round bigint not null default 1,
   p1_rematch boolean not null default false,
@@ -32,6 +35,158 @@ alter table public.rooms add column if not exists round bigint not null default 
 alter table public.rooms add column if not exists p1_rematch boolean not null default false;
 alter table public.rooms add column if not exists p2_rematch boolean not null default false;
 alter table public.rooms add column if not exists updated_at timestamptz not null default now();
+alter table public.rooms add column if not exists participants jsonb not null default '[]'::jsonb;
+alter table public.rooms add column if not exists max_players integer not null default 2;
+alter table public.rooms add column if not exists game_mode text not null default 'ok';
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'rooms_max_players_range_check') then
+    alter table public.rooms add constraint rooms_max_players_range_check check (max_players between 2 and 10);
+  end if;
+end $$;
+
+create or replace function public.join_group_room(p_code text, p_name text, p_player_id uuid)
+returns public.rooms
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms;
+begin
+  update public.rooms r
+  set participants = r.participants || jsonb_build_array(jsonb_build_object(
+    'id', p_player_id::text, 'name', coalesce(nullif(trim(p_name), ''), 'Oyuncu'), 'answers', '[]'::jsonb, 'rematch', false
+  )),
+  updated_at = now()
+  where r.code = p_code and r.status = 'waiting'
+    and jsonb_array_length(r.participants) < r.max_players
+    and not exists (select 1 from jsonb_array_elements(r.participants) p where p->>'id' = p_player_id::text)
+  returning * into v_room;
+
+  if not found then
+    raise exception 'Bu odaya katılma mümkün değil; oda dolu, başlamış veya kod hatalı olabilir.';
+  end if;
+  return v_room;
+end;
+$$;
+
+create or replace function public.submit_group_room_answer(p_code text, p_player_id text, p_answer jsonb, p_index integer, p_round bigint)
+returns public.rooms
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms;
+  v_player jsonb;
+  v_answers jsonb;
+  v_participants jsonb;
+begin
+  select * into v_room from public.rooms where code = p_code for update;
+  if not found or v_room.status <> 'playing' or v_room.round <> p_round then
+    raise exception 'Bu tur artık güncel değil.';
+  end if;
+
+  select item into v_player
+  from jsonb_array_elements(v_room.participants) item
+  where item->>'id' = p_player_id;
+  if v_player is null then raise exception 'Oyuncu bu odada bulunamadı.'; end if;
+  v_answers := coalesce(v_player->'answers', '[]'::jsonb);
+  if jsonb_array_length(v_answers) <> p_index then raise exception 'Sıradaki soru değişti.'; end if;
+  v_answers := v_answers || jsonb_build_array(p_answer);
+  v_player := jsonb_set(v_player, '{answers}', v_answers, true);
+
+  select jsonb_agg(case when item->>'id' = p_player_id then v_player else item end order by ordinal)
+    into v_participants
+  from jsonb_array_elements(v_room.participants) with ordinality as rows(item, ordinal);
+
+  update public.rooms r
+  set participants = v_participants,
+      status = case when not exists (
+        select 1 from jsonb_array_elements(v_participants) p
+        where jsonb_array_length(coalesce(p->'answers', '[]'::jsonb)) < jsonb_array_length(r.question_ids)
+      ) then 'finished' else r.status end,
+      updated_at = now()
+  where r.code = p_code
+  returning * into v_room;
+  return v_room;
+end;
+$$;
+
+create or replace function public.request_group_room_rematch(p_code text, p_player_id text, p_round bigint)
+returns public.rooms
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms;
+begin
+  update public.rooms r
+  set participants = (
+    select jsonb_agg(case when item->>'id' = p_player_id
+      then jsonb_set(item, '{rematch}', 'true'::jsonb, true) else item end order by ordinal)
+    from jsonb_array_elements(r.participants) with ordinality as rows(item, ordinal)
+  ), updated_at = now()
+  where r.code = p_code and r.round = p_round and r.status = 'finished'
+    and exists (select 1 from jsonb_array_elements(r.participants) p where p->>'id' = p_player_id)
+  returning * into v_room;
+  if not found then select * into v_room from public.rooms where code = p_code; end if;
+  return v_room;
+end;
+$$;
+
+create or replace function public.start_group_room_rematch(p_code text, p_round bigint, p_question_ids jsonb)
+returns public.rooms
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms;
+begin
+  update public.rooms r
+  set participants = (
+    select jsonb_agg(jsonb_set(jsonb_set(item, '{answers}', '[]'::jsonb, true), '{rematch}', 'false'::jsonb, true) order by ordinal)
+    from jsonb_array_elements(r.participants) with ordinality as rows(item, ordinal)
+  ),
+      question_ids = p_question_ids,
+      current_card = 0,
+      round = r.round + 1,
+      status = 'playing',
+      updated_at = now()
+  where r.code = p_code and r.round = p_round and r.status = 'finished'
+    and not exists (select 1 from jsonb_array_elements(r.participants) p where coalesce((p->>'rematch')::boolean, false) = false)
+  returning * into v_room;
+  if not found then select * into v_room from public.rooms where code = p_code; end if;
+  return v_room;
+end;
+$$;
+
+create or replace function public.start_group_room(p_code text, p_player_id text)
+returns public.rooms
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_room public.rooms;
+begin
+  update public.rooms r set status = 'playing', updated_at = now()
+  where r.code = p_code and r.status = 'waiting' and r.participants->0->>'id' = p_player_id
+    and jsonb_array_length(r.participants) between 2 and r.max_players
+  returning * into v_room;
+  if not found then raise exception 'Oyun en az iki kişiyle başlatılabilir.'; end if;
+  return v_room;
+end;
+$$;
+
+grant execute on function public.join_group_room(text, text, uuid) to anon, authenticated;
+grant execute on function public.submit_group_room_answer(text, text, jsonb, integer, bigint) to anon, authenticated;
+grant execute on function public.request_group_room_rematch(text, text, bigint) to anon, authenticated;
+grant execute on function public.start_group_room_rematch(text, bigint, jsonb) to anon, authenticated;
+grant execute on function public.start_group_room(text, text) to anon, authenticated;
 
 alter table public.leaderboard enable row level security;
 alter table public.rooms enable row level security;
