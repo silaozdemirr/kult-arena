@@ -5,11 +5,18 @@ create table if not exists public.leaderboard (
   category text not null,
   score integer not null default 0,
   title text not null,
+  avatar text not null default 'cat',
+  week_key text not null default '',
   created_at timestamptz not null default now()
 );
 
+alter table public.leaderboard add column if not exists avatar text not null default 'cat';
+alter table public.leaderboard add column if not exists week_key text not null default '';
+
 create index if not exists leaderboard_category_score_idx
   on public.leaderboard (category, score desc);
+create index if not exists leaderboard_week_category_score_idx
+  on public.leaderboard (week_key, category, score desc);
 
 create table if not exists public.rooms (
   code text primary key check (code ~ '^[0-9]{4}$'),

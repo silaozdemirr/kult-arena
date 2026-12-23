@@ -244,6 +244,16 @@ export const dailyQuestions = [
   q('Arkadaşın “bir şey anlatacağım ama kızma” dediyse ne beklenir?', 'Küçük bir kaos', ['Hava durumu raporu', 'Sessiz bir kedi', 'Market fişi']),
   q('Bir planın tutması için grupta en kritik mesaj hangisidir?', '“Saat ve yer belli”', ['“Bir ara yapalım”', '“Bakarız”', '“Emoji atın”']),
   q('Gece mutfağa sessizce gitmenin en zor kısmı nedir?', 'Cips paketinin sesi', ['Buzdolabının ışığı', 'Tabakların rengi', 'Saatin ilerlemesi']),
+  q('Bir dizinin finalini izleyip hemen sosyal medyaya girince ilk ne yapılır?', 'Spoiler yememek için telefonu geri kapatmak', ['Finali baştan izlemek', 'Yorumlara kendi finalini yazmak', 'Televizyona puan vermek']),
+  q('Bir şarkıyı yıllar sonra duyunca beyin neyi açar?', 'Eski anıların klibini', ['Telefonun fenerini', 'Yeni bir sekmeyi', 'Hava durumunu']),
+  q('“Bunu kimseye söyleme” cümlesinden sonra haber ne kadar sürede yayılır?', 'Grup sohbeti hızında', ['Bir sonraki bayramda', 'Tam 24 saatte', 'Sadece yazıcıdan']),
+  q('Bir kafede herkes menüyü okuyup sonunda ne söyler?', '“Sen ne alıyorsan ben de ondan”', ['“Menüyü eve götürelim”', '“Bugün salı mı?”', '“Masa bizi seçsin”']),
+  q('Telefonun şarjı yüzde 1 olunca kullanıcı nasıl davranır?', 'Her bildirimi kişisel tehdit sayar', ['Parlaklığı sona alır', 'Telefonla vedalaşır', 'Ekrana moral verir']),
+  q('Bir oyuncu “son el” dedikten sonra oyun ne kadar sürer?', 'En az üç el daha', ['Tam 10 saniye', 'Oyun kendiliğinden biter', 'Bir sonraki bayrama kadar']),
+  q('Bir fotoğrafın iyi çıkması için grubun en çok kullandığı cümle nedir?', '“Bir tane daha çek”', ['“Bunu çerçevelet”', '“Kamerayı kapat”', '“Herkes gözünü kapatsın”']),
+  q('Birinin adını unutunca sohbetin klasik kurtarıcısı hangisidir?', '“Telefonunda nasıl kayıtlıyım?”', ['“Sana bir şey diyecektim”', '“Bugün günlerden ne?”', '“Beni tanıdın mı?”']),
+  q('Evde internet gidince ilk suçlanan şey genellikle nedir?', 'Modem', ['Ayakkabılık', 'Buzdolabı', 'Duvar saati']),
+  q('Bir arkadaş “sana kısa bir video atacağım” deyince ne beklenir?', 'Arka arkaya birkaç video', ['Bir belgesel serisi', 'Sessiz bir fotoğraf', 'Kargo takip numarası']),
 ]
 
 export const weeklyLeaders = [
